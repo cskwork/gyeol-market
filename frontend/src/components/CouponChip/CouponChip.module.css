@@ -5,7 +5,7 @@
   padding: 3px var(--space-3);
   border: 1px solid var(--coupon-blue);
   border-radius: var(--radius-xs);
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--coupon-blue);
   background: var(--white);

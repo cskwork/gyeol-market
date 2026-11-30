@@ -1,5 +1,5 @@
 .main {
-  min-height: 100vh;
+  min-height: 100dvh;
   /* push content below sticky header */
   padding-bottom: 56px; /* mobile bottom tab bar height */
 }

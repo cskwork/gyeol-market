@@ -78,7 +78,7 @@
   display: inline-block;
   padding: 2px 6px;
   border-radius: var(--radius-xs);
-  font-size: 10px;
+  font-size: 0.875rem;
   font-weight: var(--fw-bold);
   line-height: 1.5;
   letter-spacing: 0.04em;
@@ -129,7 +129,7 @@
 }
 
 .brand {
-  font-size: 11px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   font-weight: var(--fw-regular);
   margin-bottom: 2px;
@@ -140,7 +140,7 @@
 
 .name {
   word-break: keep-all;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--ink-700);
   line-height: 1.45;
@@ -154,7 +154,7 @@
 .error {
   padding: var(--space-3);
   color: var(--sale-red);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .priceRow {

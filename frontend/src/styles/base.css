@@ -15,8 +15,8 @@ html {
 
 body {
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
   color: var(--ink-900);
   background: var(--foil);
   -webkit-font-smoothing: antialiased;
@@ -92,6 +92,30 @@ h1,
 h2,
 h3 {
   letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Hangul line breaking: keep Korean words whole; long URLs still wrap. */
+h1,
+h2,
+h3,
+h4,
+p,
+li,
+dt,
+dd,
+label,
+button,
+a,
+th,
+td,
+figcaption {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 .app-container {
@@ -134,11 +158,11 @@ h3 {
   padding: var(--space-12) var(--space-5);
   text-align: center;
   color: var(--grey-500);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .empty-state__title {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: var(--fw-semibold);
   color: var(--ink-700);
 }
@@ -152,7 +176,7 @@ h3 {
   padding: var(--space-12) var(--space-5);
   text-align: center;
   color: var(--sale-red);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 /* Disable all transitions and animations for users who prefer reduced motion. */

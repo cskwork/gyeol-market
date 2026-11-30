@@ -1,5 +1,5 @@
 .page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -21,6 +21,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+  min-height: var(--touch-target);
   margin-bottom: var(--space-8);
   color: var(--ink-900);
 }
@@ -32,7 +33,7 @@
   height: 36px;
   padding-top: 3px;
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 1.3125rem;
   color: var(--white);
   background: var(--pouch-aqua);
   border-radius: 0 0 7px 7px;
@@ -40,7 +41,7 @@
 
 .logoText {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 1.25rem;
   letter-spacing: 0.02em;
 }
 
@@ -50,12 +51,12 @@
   border-radius: var(--radius-md);
   background: var(--foil);
   color: var(--ink-700);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
 .title {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
   margin-bottom: var(--space-7);
@@ -75,7 +76,7 @@
 }
 
 .label {
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--ink-700);
 }
@@ -86,7 +87,7 @@
   padding: 0 var(--space-4);
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-900);
   background: var(--white);
   transition: border-color var(--dur-fast) var(--ease-out);
@@ -102,13 +103,13 @@
 }
 
 .fieldError {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--sale-red);
   margin-top: var(--space-1);
 }
 
 .hint {
-  font-size: 11px;
+  font-size: 0.875rem;
   color: var(--grey-500);
 }
 
@@ -119,7 +120,7 @@
   border-radius: var(--radius-sm);
   background: var(--action);
   color: var(--white);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: var(--fw-bold);
   margin-top: var(--space-3);
   transition: background var(--dur-fast) var(--ease-out);
@@ -142,7 +143,7 @@
   background: #fff0f1;
   border: 1px solid #ffd0d3;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--sale-red-dark);
   text-align: center;
 }
@@ -153,7 +154,7 @@
   background: var(--action-tint);
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--action-strong);
   text-align: center;
 }
@@ -162,11 +163,14 @@
 .footer {
   text-align: center;
   margin-top: var(--space-7);
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--grey-500);
 }
 
 .footerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
   color: var(--action-strong);
   font-weight: var(--fw-medium);
   text-decoration: underline;

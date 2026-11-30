@@ -10,7 +10,7 @@
   gap: var(--space-3);
   padding: 0 var(--space-5);
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 /* Line the toolbar up with the 1200px content column on wide screens. */
@@ -20,9 +20,6 @@
   }
 }
 
-.bar::-webkit-scrollbar {
-  display: none;
-}
 
 @media (min-width: 1024px) {
   .bar {
@@ -37,16 +34,16 @@
 }
 
 .sortSelect {
+  min-height: var(--touch-target);
   appearance: none;
   padding: 6px 28px 6px var(--space-4);
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-pill);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--ink-700);
   background: var(--white);
   cursor: pointer;
-  outline: none;
   min-width: 90px;
   transition: border-color var(--dur-fast) var(--ease-out);
   font-family: var(--font-sans);
@@ -76,7 +73,7 @@
   padding: 6px var(--space-4);
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-pill);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--ink-700);
   transition: border-color var(--dur-fast) var(--ease-out);
@@ -96,7 +93,7 @@
   border-radius: 50%;
   background: var(--action);
   color: var(--white);
-  font-size: 9px;
+  font-size: 0.875rem;
   font-weight: var(--fw-bold);
   line-height: 1;
 }
@@ -116,12 +113,9 @@
   gap: var(--space-2);
   flex: 1;
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
-.pills::-webkit-scrollbar {
-  display: none;
-}
 
 .pill {
   flex-shrink: 0;
@@ -132,7 +126,7 @@
   border-radius: var(--radius-pill);
   background: var(--ink-900);
   color: var(--white);
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   white-space: nowrap;
 }

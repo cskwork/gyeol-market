@@ -16,7 +16,7 @@
 }
 
 .code {
-  font-size: 72px;
+  font-size: 4.5rem;
   font-weight: var(--fw-extrabold);
   color: var(--grey-200);
   line-height: 1;
@@ -24,14 +24,14 @@
 }
 
 .title {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
   letter-spacing: -0.02em;
 }
 
 .desc {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   line-height: 1.6;
 }
@@ -44,7 +44,7 @@
   padding: 0 var(--space-7);
   background: var(--action);
   color: var(--white);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   border-radius: var(--radius-pill);
   transition: background var(--dur-fast) var(--ease-out);

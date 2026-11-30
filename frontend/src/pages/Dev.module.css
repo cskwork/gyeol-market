@@ -11,14 +11,14 @@
 }
 
 .pageTitle {
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: var(--fw-extrabold);
   color: var(--ink-900);
   letter-spacing: -0.02em;
 }
 
 .pageSubtitle {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   margin-top: var(--space-2);
 }
@@ -30,7 +30,7 @@
 }
 
 .sectionTitle {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
   margin-bottom: var(--space-6);
@@ -68,7 +68,7 @@
 }
 
 .label {
-  font-size: 11px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   font-weight: var(--fw-medium);
   margin-bottom: var(--space-2);
@@ -106,7 +106,7 @@
   padding: var(--space-4);
   background: var(--grey-100);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   overflow-x: auto;
   white-space: pre-wrap;

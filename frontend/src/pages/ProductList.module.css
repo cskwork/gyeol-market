@@ -29,7 +29,7 @@
   align-items: center;
   gap: var(--space-4);
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 400;
   color: var(--ink-900);
   letter-spacing: -0.01em;
@@ -46,7 +46,7 @@
 }
 
 .totalCount {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--grey-500);
 }
 
@@ -81,6 +81,13 @@
   }
 }
 
+/* Wide screens: grow by adding columns instead of stretching cards. */
+@media (min-width: 100em) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  }
+}
+
 .skeletonCard {
   aspect-ratio: 3 / 4;
   border-radius: var(--radius-md);
@@ -88,7 +95,7 @@
 
 /* ── Error ───────────────────────────────────────────────────────────────── */
 .errorDetail {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   margin-top: calc(var(--space-2) * -1);
 }
@@ -99,7 +106,7 @@
   background: var(--action);
   color: var(--white);
   border-radius: var(--radius-pill);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   min-height: var(--touch-target);
   transition: background var(--dur-fast) var(--ease-out);
@@ -121,7 +128,7 @@
   height: var(--touch-target);
   border: 1.5px solid var(--grey-300);
   border-radius: var(--radius-pill);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   color: var(--ink-700);
   min-width: 160px;

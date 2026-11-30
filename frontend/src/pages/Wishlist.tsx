@@ -146,7 +146,7 @@ export default function Wishlist() {
             </svg>
             <p>찜 목록을 불러오지 못했습니다.</p>
             {error instanceof Error && (
-              <p style={{ fontSize: 12, color: 'var(--grey-500)' }}>{error.message}</p>
+              <p style={{ fontSize: '0.875rem', color: 'var(--grey-500)' }}>{error.message}</p>
             )}
             <button
               type="button"

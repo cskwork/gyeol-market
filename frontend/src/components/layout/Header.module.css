@@ -31,6 +31,7 @@
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  min-height: var(--touch-target);
 }
 
 /* Wordmark: "루" set in the display face inside a crimped pouch chip, then the latin name. */
@@ -49,7 +50,7 @@
   height: 32px;
   padding-top: 3px;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 1.1875rem;
   color: var(--white);
   background: var(--pouch-aqua);
   border-radius: 0 0 6px 6px;
@@ -60,14 +61,14 @@
 
 .logoWord {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 0.9375rem;
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
 @media (min-width: 768px) {
   .logoWord {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
 }
 
@@ -92,7 +93,7 @@
   border: 1px solid var(--foil-edge);
   border-radius: var(--radius-pill);
   overflow: hidden;
-  height: 40px;
+  height: calc(var(--touch-target) + 2px);
   transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
@@ -104,7 +105,7 @@
 .searchInput {
   flex: 1;
   padding: 0 var(--space-4);
-  font-size: 13px;
+  font-size: 1rem;
   color: var(--ink-900);
   background: transparent;
   border: none;
@@ -117,7 +118,7 @@
 }
 
 .searchBtn {
-  width: 40px;
+  width: var(--touch-target);
   height: 100%;
   display: flex;
   align-items: center;
@@ -165,7 +166,7 @@
   min-height: var(--touch-target);
   border-radius: var(--radius-sm);
   transition: color var(--dur-fast) var(--ease-out);
-  font-size: 10px;
+  font-size: 0.875rem;
   line-height: 1;
 }
 
@@ -190,7 +191,7 @@
   padding: 0 3px;
   background: var(--sale-red);
   color: var(--white);
-  font-size: 9px;
+  font-size: 0.875rem;
   font-weight: var(--fw-bold);
   line-height: 16px;
   border-radius: var(--radius-pill);
@@ -199,7 +200,7 @@
 }
 
 .iconBtnLabel {
-  font-size: 10px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   white-space: nowrap;
 }
@@ -256,12 +257,9 @@
   margin: 0 auto;
   padding: 0 var(--space-8);
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
-.catNavInner::-webkit-scrollbar {
-  display: none;
-}
 
 .catItem {
   position: relative;
@@ -274,7 +272,7 @@
   gap: var(--space-3);
   height: 44px;
   padding: 0 var(--space-5);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--ink-700);
   white-space: nowrap;
@@ -323,7 +321,7 @@
 .megaLink {
   display: block;
   padding: var(--space-3) var(--space-6);
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--ink-700);
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
   white-space: nowrap;
@@ -384,7 +382,7 @@
 }
 
 .drawerTitle {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: var(--fw-bold);
   color: var(--white);
 }
@@ -418,7 +416,7 @@
 .drawerSearchInput {
   flex: 1;
   padding: 0 var(--space-4);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--ink-900);
   border: none;
   outline: none;
@@ -448,7 +446,7 @@
 }
 
 .drawerSectionLabel {
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: var(--fw-bold);
   color: var(--grey-500);
   text-transform: uppercase;
@@ -462,7 +460,7 @@
 
 .drawerCatLink {
   display: block;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   color: var(--ink-900);
   padding: var(--space-2) 0;
@@ -483,7 +481,7 @@
 }
 
 .drawerSubLink {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   padding: var(--space-1) var(--space-3);
   background: var(--grey-100);
@@ -506,7 +504,7 @@
 
 .drawerMemberLink {
   display: block;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-700);
   padding: var(--space-3) 0;
   min-height: var(--touch-target);
@@ -553,7 +551,7 @@
   justify-content: center;
   gap: 2px;
   color: var(--grey-500);
-  font-size: 10px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   transition: color var(--dur-fast) var(--ease-out);
   padding: var(--space-2) 0;
@@ -569,6 +567,6 @@
 }
 
 .tabLabel {
-  font-size: 10px;
+  font-size: 0.875rem;
   white-space: nowrap;
 }

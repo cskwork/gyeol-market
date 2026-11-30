@@ -3,7 +3,7 @@
 }
 
 .heading {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
   margin-bottom: var(--space-7);
@@ -12,7 +12,7 @@
 
 @media (min-width: 768px) {
   .heading {
-    font-size: 26px;
+    font-size: 1.625rem;
   }
 }
 
@@ -50,7 +50,7 @@
 }
 
 .sectionTitle {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
   margin-bottom: var(--space-5);
@@ -94,7 +94,7 @@
 }
 
 .addressName {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   color: var(--ink-900);
   display: flex;
@@ -103,7 +103,7 @@
 }
 
 .defaultBadge {
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   color: var(--action);
   background: var(--action-tint);
@@ -113,17 +113,17 @@
 }
 
 .addressText {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-700);
 }
 
 .addressPhone {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--grey-500);
 }
 
 .noAddress {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   margin-bottom: var(--space-5);
 }
@@ -134,7 +134,7 @@
   min-width: var(--touch-target);
   min-height: var(--touch-target);
   padding-inline: var(--space-3);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--action);
   font-weight: var(--fw-medium);
   text-decoration: underline;
@@ -163,7 +163,7 @@
 }
 
 .formLabel {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   color: var(--ink-700);
 }
@@ -173,7 +173,7 @@
   padding: 0 var(--space-4);
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-sm);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--ink-900);
   background: var(--white);
   transition: border-color var(--dur-fast);
@@ -194,7 +194,7 @@
   min-height: var(--touch-target);
   align-items: center;
   gap: var(--space-3);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-700);
   cursor: pointer;
 }
@@ -204,7 +204,7 @@
 }
 
 .formError {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--sale-red);
 }
 
@@ -213,7 +213,7 @@
   background: var(--ink-900);
   color: var(--white);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   transition: background var(--dur-base);
 }
@@ -238,7 +238,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--ink-700);
 }
 
@@ -282,7 +282,7 @@
 }
 
 .summaryTitle {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
 }
@@ -297,7 +297,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-700);
 }
 
@@ -319,19 +319,19 @@
 }
 
 .totalLabel {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: var(--fw-semibold);
   color: var(--ink-900);
 }
 
 .totalAmount {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: var(--fw-extrabold);
   color: var(--ink-900);
 }
 
 .globalError {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--sale-red);
   text-align: center;
 }
@@ -342,7 +342,7 @@
   background: var(--action);
   color: var(--white);
   border-radius: var(--radius-md);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: var(--fw-bold);
   transition: background var(--dur-base);
 }
@@ -357,7 +357,7 @@
 }
 
 .disclaimer {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   text-align: center;
   line-height: 1.5;
@@ -382,7 +382,7 @@
   padding: 0 var(--space-4);
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-700);
   background: var(--white);
   transition: border-color var(--dur-fast);
@@ -410,7 +410,7 @@
   width: 100%;
   padding: var(--space-4) var(--space-5);
   text-align: left;
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--ink-700);
   background: var(--white);
   border-bottom: 1px solid var(--grey-200);
@@ -446,26 +446,26 @@
 }
 
 .couponDiscount {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-semibold);
   color: var(--sale-red);
   flex-shrink: 0;
 }
 
 .couponName {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
 }
 
 .couponMinNote {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--grey-500);
 }
 
 /* Point input */
 .pointBalance {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--grey-500);
   margin-bottom: var(--space-3);
 }
@@ -495,7 +495,7 @@
   padding: 0 var(--space-4);
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--ink-700);
   background: var(--white);
   white-space: nowrap;
@@ -514,7 +514,7 @@
 }
 
 .pointApplied {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--action-strong);
   margin-top: var(--space-2);
   font-weight: var(--fw-medium);
@@ -534,7 +534,7 @@
   align-items: center;
   min-height: var(--touch-target);
   color: var(--action);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .recoveryLink {

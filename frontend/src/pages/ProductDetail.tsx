@@ -243,8 +243,7 @@ function ProductDetailView() {
   }
 
   const carouselImages = product.images
-    .slice()
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .toSorted((a, b) => a.sortOrder - b.sortOrder)
     .map((img) => ({ url: img.url, alt: product.productName }))
 
   const hasOptions = product.options.length > 0

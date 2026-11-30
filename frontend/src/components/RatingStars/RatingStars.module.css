@@ -37,15 +37,15 @@
 
 /* Size variants */
 .sm .starWrapper {
-  font-size: 10px;
+  font-size: 0.875rem;
 }
 .sm .count {
-  font-size: 11px;
+  font-size: 0.875rem;
 }
 
 .md .starWrapper {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .md .count {
-  font-size: 12px;
+  font-size: 0.875rem;
 }

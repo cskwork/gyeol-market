@@ -185,7 +185,7 @@ export default function OrderHistory() {
             </svg>
             <p>주문 내역을 불러오지 못했습니다.</p>
             {error instanceof Error && (
-              <p style={{ fontSize: 12, color: 'var(--grey-500)' }}>{error.message}</p>
+              <p style={{ fontSize: '0.875rem', color: 'var(--grey-500)' }}>{error.message}</p>
             )}
             <button
               type="button"

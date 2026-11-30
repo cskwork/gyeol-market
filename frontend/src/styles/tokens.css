@@ -106,3 +106,10 @@
   --z-overlay: 1000;
   --z-sheet: 1010;
 }
+
+/* Wide screens: the page column follows the viewport (cap the measure, not the page). */
+@media (min-width: 100em) {
+  :root {
+    --container-max: calc(100% - 4rem);
+  }
+}

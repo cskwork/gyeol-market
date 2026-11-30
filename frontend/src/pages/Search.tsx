@@ -134,6 +134,8 @@ export default function Search() {
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Hangul IME: the Enter that confirms a syllable must not pick a suggestion.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (!showSuggestions || suggestions.length === 0) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()

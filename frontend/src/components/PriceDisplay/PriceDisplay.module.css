@@ -6,7 +6,7 @@
 }
 
 .discount {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: var(--fw-bold);
   color: var(--sale-red);
   /* tabular nums for price alignment in grids */
@@ -14,14 +14,14 @@
 }
 
 .salePrice {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
   font-variant-numeric: tabular-nums;
 }
 
 .original {
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: var(--fw-regular);
   color: var(--grey-500);
   text-decoration: line-through;

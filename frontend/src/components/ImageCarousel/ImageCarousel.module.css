@@ -31,8 +31,8 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
-  width: 36px;
-  height: 36px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.9);
   display: flex;
@@ -45,8 +45,16 @@
   box-shadow: var(--shadow-card);
 }
 
-.main:hover .arrow {
+.main:hover .arrow,
+.main:focus-within .arrow {
   opacity: 1;
+}
+
+/* Touch screens have no hover: keep the arrows visible. */
+@media (hover: none) {
+  .arrow {
+    opacity: 1;
+  }
 }
 
 .arrow:hover {
@@ -65,21 +73,31 @@
 .dots {
   display: flex;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 0;
 }
 
+/* 44px hit area; the visible dot is drawn by ::before. */
 .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--grey-300);
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  background: none;
   border: none;
   padding: 0;
   cursor: pointer;
+}
+
+.dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--grey-500);
   transition: background var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out);
 }
 
-.dot.active {
+.dot.active::before {
   background: var(--action);
   width: 16px;
   border-radius: var(--radius-pill);
@@ -99,11 +117,7 @@
     display: flex;
     gap: var(--space-2);
     overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .thumbs::-webkit-scrollbar {
-    display: none;
+    scrollbar-width: thin;
   }
 }
 
