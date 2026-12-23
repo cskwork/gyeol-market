@@ -2,6 +2,7 @@ package io.github.cskwork.lunepick.order.internal.application;
 
 import io.github.cskwork.lunepick.address.AddressApi;
 import io.github.cskwork.lunepick.cart.CartApi;
+import io.github.cskwork.lunepick.catalog.CatalogApi;
 import io.github.cskwork.lunepick.catalog.CatalogStockApi;
 import io.github.cskwork.lunepick.catalog.CatalogStockApi.Reservation;
 import io.github.cskwork.lunepick.coupon.CouponApi;
@@ -37,6 +38,7 @@ public class OrderService implements OrderApi {
     private final OrderStore store;
     private final MemberApi members;
     private final CatalogStockApi stock;
+    private final CatalogApi products;
     private final CouponApi coupons;
     private final AddressApi addresses;
     private final CartApi carts;
@@ -48,6 +50,7 @@ public class OrderService implements OrderApi {
             OrderStore store,
             MemberApi members,
             CatalogStockApi stock,
+            CatalogApi products,
             CouponApi coupons,
             AddressApi addresses,
             CartApi carts,
@@ -57,6 +60,7 @@ public class OrderService implements OrderApi {
         this.store = store;
         this.members = members;
         this.stock = stock;
+        this.products = products;
         this.coupons = coupons;
         this.addresses = addresses;
         this.carts = carts;
@@ -128,14 +132,61 @@ public class OrderService implements OrderApi {
 
     @Transactional(readOnly = true)
     public Detail detail(long memberId, String orderNo) {
-        return store.detail(owned(memberId, store.byOrderNo(orderNo, false)));
+        Row row = owned(memberId, store.byOrderNo(orderNo, false));
+        var items = store.items(row.id());
+        var thumbnails = thumbnails(items.stream().map(OrderStore.ItemRow::productId).toList());
+        return new Detail(
+                row.id(),
+                row.orderNo(),
+                row.status(),
+                row.subtotal(),
+                row.discount(),
+                row.points(),
+                row.shipping(),
+                row.amount(),
+                items.stream()
+                        .map(
+                                item ->
+                                        new ItemResponse(
+                                                item.id(),
+                                                item.productName(),
+                                                item.optionName(),
+                                                item.unitPrice(),
+                                                item.quantity(),
+                                                item.totalAmount(),
+                                                item.productId(),
+                                                item.optionId(),
+                                                thumbnails.get(item.productId())))
+                        .toList(),
+                row.delivery(),
+                row.createdAt());
     }
 
     @Transactional(readOnly = true)
     public OrderPage list(long memberId, String status, PageQuery page) {
         String filter = status == null || status.isEmpty() ? null : status;
+        var rows = store.list(memberId, filter, page);
+        var previews = store.itemPreviews(rows.stream().map(Row::id).toList());
+        var thumbnails =
+                thumbnails(
+                        previews.values().stream().map(OrderStore.ItemPreview::productId).toList());
         return new OrderPage(
-                store.list(memberId, filter, page),
+                rows.stream()
+                        .map(
+                                row -> {
+                                    var preview = previews.get(row.id());
+                                    return new ListItem(
+                                            row.id(),
+                                            row.orderNo(),
+                                            row.status(),
+                                            row.subtotal(),
+                                            row.amount(),
+                                            row.createdAt(),
+                                            preview.productName(),
+                                            preview.itemCount(),
+                                            thumbnails.get(preview.productId()));
+                                })
+                        .toList(),
                 new PageMeta(page.page(), page.size(), store.count(memberId, filter)));
     }
 
@@ -192,6 +243,24 @@ public class OrderService implements OrderApi {
         OrderPricing.requirePending(row.status());
         release(row, state);
         return result(row, state);
+    }
+
+    @Override
+    @Transactional
+    public PaymentResult cancel(long memberId, String orderNo) {
+        Row row = owned(memberId, store.byOrderNo(orderNo, true));
+        if ("CANCELLED".equals(row.status())) return result(row, "CANCELLED");
+        // An operator is still comparing this order with the provider; moving money or
+        // reservations now could contradict that decision.
+        if (store.reconciliationHeld(row.id()))
+            throw new ApiException(
+                    409, "ORDER_UNDER_REVIEW", "결제 상태를 확인하고 있는 주문이라 지금은 취소할 수 없습니다.");
+        switch (row.status()) {
+            case "PAYMENT_PENDING" -> release(row, "CANCELLED");
+            case "PAID" -> refund(row);
+            default -> throw new ApiException(409, "INVALID_ORDER_STATE", "취소할 수 없는 주문 상태입니다.");
+        }
+        return result(row, "CANCELLED");
     }
 
     @Override
@@ -276,12 +345,32 @@ public class OrderService implements OrderApi {
 
     private void release(Row row, String state) {
         members.releasePoints(row.memberId(), row.points());
+        returnStock(row);
+        if (row.couponId() != null) coupons.release(row.memberId(), row.couponId(), row.id());
+        store.status(row.id(), state);
+    }
+
+    /** Undoes a settled order in the shared lock order: order row, points, stock, coupon. */
+    private void refund(Row row) {
+        members.refundPoints(row.memberId(), row.points());
+        returnStock(row);
+        if (row.couponId() != null) coupons.restore(row.memberId(), row.couponId(), row.id());
+        store.status(row.id(), "CANCELLED");
+    }
+
+    private void returnStock(Row row) {
         stock.release(
                 store.stockLines(row.id()).stream()
                         .map(line -> new Reservation(line.optionId(), line.quantity()))
                         .toList());
-        if (row.couponId() != null) coupons.release(row.memberId(), row.couponId(), row.id());
-        store.status(row.id(), state);
+    }
+
+    /** Current catalog thumbnails; a product removed from the catalog has none. */
+    private Map<Long, String> thumbnails(Collection<Long> productIds) {
+        Map<Long, String> urls = new HashMap<>();
+        products.summaries(Set.copyOf(productIds))
+                .forEach(product -> urls.put(product.productId(), product.thumbnailUrl()));
+        return urls;
     }
 
     private Row owned(long memberId, Row row) {

@@ -1,27 +1,25 @@
 .page {
-  padding: var(--space-7) 0 var(--space-12);
-}
-
-/* Page header */
-.pageHeader {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  padding: 0 var(--space-5) var(--space-6);
-  flex-wrap: wrap;
+  padding: var(--space-7) var(--space-5) var(--space-12);
 }
 
 @media (min-width: 768px) {
-  .pageHeader {
-    padding: 0 var(--space-8) var(--space-7);
+  .page {
+    padding-inline: var(--space-8);
   }
+}
+
+.pageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .heading {
   font-size: 1.375rem;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
-  letter-spacing: -0.02em;
 }
 
 @media (min-width: 768px) {
@@ -37,259 +35,163 @@
 
 .totalCount strong {
   color: var(--ink-700);
-  font-weight: var(--fw-semibold);
 }
 
-/* Filter tabs */
-.filterWrap {
+.filters {
   display: flex;
-  gap: 0;
-  padding: 0 var(--space-5);
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin-bottom: var(--space-6);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
 }
 
-
-@media (min-width: 768px) {
-  .filterWrap {
-    padding: 0 var(--space-8);
-    margin-bottom: var(--space-7);
-  }
-}
-
-.filterTab {
-  flex-shrink: 0;
-  height: var(--touch-target);
+.filter {
+  min-height: var(--touch-target);
   padding: 0 var(--space-5);
+  border: 1px solid var(--grey-300);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink-700);
   font-size: 0.875rem;
   font-weight: var(--fw-medium);
-  color: var(--grey-500);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  transition: color var(--dur-base), border-color var(--dur-base);
-  white-space: nowrap;
+  transition: border-color var(--dur-base), background var(--dur-base);
 }
 
-.filterTab:hover:not(.filterTabActive) {
-  color: var(--ink-700);
+.filter:hover {
+  border-color: var(--action);
 }
 
-.filterTabActive {
-  color: var(--action);
-  border-bottom-color: var(--action);
+.filter[aria-pressed='true'] {
+  border-color: var(--action);
+  background: var(--action-tint);
+  color: var(--action-strong);
   font-weight: var(--fw-semibold);
 }
 
-/* Order list */
 .orderList {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 0 var(--space-5);
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
-@media (min-width: 768px) {
-  .orderList {
-    padding: 0 var(--space-8);
-  }
+.orderList > li + li {
+  border-top: 1px solid var(--foil-edge);
 }
 
-/* Order row */
 .orderRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6) 0;
-  border-bottom: 1px solid var(--grey-200);
-}
-
-.orderRow:first-child {
-  border-top: 1px solid var(--grey-200);
-}
-
-.orderRowTop {
-  display: flex;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto 120px;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  transition: background var(--dur-fast);
 }
 
-.orderDate {
+.orderRow:hover {
+  background: var(--action-tint);
+}
+
+.orderRow:focus-visible {
+  outline-offset: -2px;
+}
+
+.thumb {
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  background: var(--foil);
+  overflow: hidden;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.orderInfo {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.orderTitle {
+  font-weight: var(--fw-semibold);
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+
+.orderMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
   font-size: 0.875rem;
   color: var(--grey-500);
 }
 
 .orderNo {
-  font-size: 0.875rem;
-  color: var(--ink-700);
-  font-weight: var(--fw-medium);
-}
-
-.orderRowBottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .orderAmount {
-  font-size: 1.0625rem;
+  text-align: right;
   font-weight: var(--fw-bold);
   color: var(--ink-900);
-  letter-spacing: -0.02em;
 }
 
-.detailLink {
+@media (max-width: 639px) {
+  .orderRow {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-5);
+  }
+
+  .thumb {
+    grid-row: span 2;
+    align-self: start;
+  }
+
+  .orderInfo {
+    grid-column: span 2;
+  }
+
+  .orderRow > :nth-child(3) {
+    justify-self: start;
+  }
+}
+
+.skeletonRow {
+  height: 104px;
+  border-radius: 0;
+}
+
+.outlineBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
-  padding: 0 var(--space-5);
-  border: 1.5px solid var(--grey-300);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-7);
+  border: 1px solid var(--action);
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  font-weight: var(--fw-medium);
-  color: var(--ink-700);
   background: var(--white);
-  transition: border-color var(--dur-base), background var(--dur-base);
-  flex-shrink: 0;
-}
-
-.detailLink:hover {
-  border-color: var(--action);
   color: var(--action);
-  background: var(--action-tint);
-}
-
-/* Status badges — brand colors, never sale-red for non-price roles */
-.statusBadge {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
-.statusDefault {
-  background: var(--grey-100);
-  color: var(--grey-500);
-}
-
-.statusPending {
-  background: #fff8e1;
-  color: #e65100;
-}
-
-.statusPaid {
+.outlineBtn:hover:not(:disabled) {
   background: var(--action-tint);
-  color: var(--action-strong);
 }
 
-.statusPreparing {
-  background: #e3f2fd;
-  color: #1565c0;
+.outlineBtn:disabled {
+  opacity: 0.55;
 }
 
-.statusShipped {
-  background: #e0f7fa;
-  color: #00838f;
-}
-
-.statusDelivered {
-  background: var(--grey-100);
-  color: var(--ink-700);
-}
-
-.statusCancelled {
-  background: var(--grey-200);
-  color: var(--grey-500);
-}
-
-.statusRefund {
-  background: var(--grey-200);
-  color: var(--grey-500);
-}
-
-/* Skeleton inline blocks */
-.skeletonInline {
-  display: inline-block;
-  background: linear-gradient(90deg, var(--grey-100) 25%, var(--grey-200) 50%, var(--grey-100) 75%);
-  background-size: 200% 100%;
-  border-radius: var(--radius-sm);
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
-}
-
-/* Load more */
-.loadMoreWrap {
+.more {
   display: flex;
-  justify-content: center;
-  padding: var(--space-8) var(--space-5) 0;
+  margin: var(--space-7) auto 0;
 }
 
-.loadMoreBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 48px;
-  padding: 0 var(--space-10);
-  border: 1.5px solid var(--grey-300);
-  border-radius: var(--radius-md);
-  font-size: 0.9375rem;
-  font-weight: var(--fw-medium);
-  color: var(--ink-700);
-  background: var(--white);
-  cursor: pointer;
-  transition: border-color var(--dur-base), color var(--dur-base);
-}
-
-.loadMoreBtn:hover {
-  border-color: var(--action);
-  color: var(--action);
-}
-
-/* Retry button */
-.retryBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 44px;
-  padding: 0 var(--space-7);
-  border: 1.5px solid var(--action);
-  border-radius: var(--radius-md);
+.moreError {
+  margin-top: var(--space-5);
+  text-align: center;
+  color: var(--sale-red);
   font-size: 0.875rem;
-  font-weight: var(--fw-semibold);
-  color: var(--action);
-  background: transparent;
-  cursor: pointer;
-  transition: background var(--dur-base);
-}
-
-.retryBtn:hover {
-  background: var(--action-tint);
-}
-
-/* Shop CTA link (empty state) */
-.shopLink {
-  display: inline-flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 var(--space-7);
-  border: 2px solid var(--action);
-  border-radius: var(--radius-md);
-  font-size: 0.9375rem;
-  font-weight: var(--fw-semibold);
-  color: var(--action);
-  transition: background var(--dur-base);
-}
-
-.shopLink:hover {
-  background: var(--action-tint);
 }

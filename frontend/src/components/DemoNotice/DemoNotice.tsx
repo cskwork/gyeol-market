@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { clearTokens } from '@/lib/api'
 import { resetDemoState } from '@/demo/mockApi'
+import { clearGuestCart } from '@/lib/guestCart'
 import styles from './DemoNotice.module.css'
 
 /** Always-visible strip in demo builds (VITE_DEMO=1): states plainly that no server is involved. */
@@ -10,6 +12,7 @@ export default function DemoNotice() {
 
   const handleReset = () => {
     resetDemoState()
+    clearGuestCart()
     clearTokens()
     queryClient.clear()
     window.location.assign(import.meta.env.BASE_URL)
@@ -34,4 +37,3 @@ export default function DemoNotice() {
     </aside>
   )
 }
-import { useState } from 'react'

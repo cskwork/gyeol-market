@@ -179,6 +179,14 @@ public class AuthTransactions implements MemberApi {
             throw new ApiException(409, "INVALID_ORDER_STATE", "예약된 포인트를 확인할 수 없습니다.");
     }
 
+    @Override
+    @Transactional
+    public void refundPoints(long memberId, BigDecimal amount) {
+        validPoints(amount);
+        if (points.refundPoints(memberId, amount) != 1)
+            throw new ApiException(404, "MEMBER_NOT_FOUND", "회원을 찾을 수 없습니다.");
+    }
+
     private void validPoints(BigDecimal amount) {
         if (amount == null || amount.signum() < 0 || amount.stripTrailingZeros().scale() > 0) {
             throw new ApiException(400, "INSUFFICIENT_POINTS", "보유 포인트 범위 안에서 정수로 입력해주세요.");

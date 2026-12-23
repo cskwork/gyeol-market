@@ -12,6 +12,8 @@ public interface PaymentStore {
 
     void complete(OrderApi.PaymentResult result, Instant now);
 
+    void cancel(String paymentKey, Instant now);
+
     boolean reserveWebhook(PaymentService.WebhookEvent event, String payloadHash, Instant now);
 
     String webhookHash(String eventId);

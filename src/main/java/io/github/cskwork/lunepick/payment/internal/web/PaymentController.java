@@ -57,6 +57,17 @@ public class PaymentController {
                         request.amount()));
     }
 
+    @PostMapping("/cancel")
+    @Operation(
+            summary = "내 주문 취소",
+            description =
+                    "결제 대기 주문은 예약한 재고·쿠폰·포인트를 풀고, 결제 완료 주문은 결제를 취소한 뒤 모두 되돌립니다. 이미 취소한 주문은 같은"
+                            + " 결과로 응답하며, 확인 중인 주문은 409로 거절합니다.")
+    public ApiResponse<PaymentService.Confirmation> cancel(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CancelRequest request) {
+        return ApiResponse.ok(payments.cancel(Long.parseLong(jwt.getSubject()), request.orderNo()));
+    }
+
     @PostMapping(value = "/webhook", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             summary = "PG 결제 상태 웹훅",
@@ -102,6 +113,8 @@ public class PaymentController {
             @NotBlank @Size(max = 100) String orderNo,
             @NotBlank @Size(max = 200) String paymentKey,
             @NotNull @DecimalMin("0") @Digits(integer = 17, fraction = 2) BigDecimal amount) {}
+
+    public record CancelRequest(@NotBlank @Size(max = 100) String orderNo) {}
 
     public record WebhookRequest(
             @NotBlank @Size(max = 200) String eventId,

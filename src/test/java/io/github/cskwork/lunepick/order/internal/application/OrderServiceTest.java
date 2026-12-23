@@ -248,6 +248,96 @@ class OrderServiceTest extends EmbeddedDatabase {
                 .isInstanceOf(ApiException.class);
     }
 
+    BigDecimal balance() {
+        return jdbc.queryForObject(
+                "select point_balance from members where id=?", BigDecimal.class, member);
+    }
+
+    String couponState() {
+        return jdbc.queryForObject(
+                "select status || ':' || coalesce(reserved_order_id::text,'free') from member_coupon where id=?",
+                String.class,
+                coupon);
+    }
+
+    @Test
+    void cancellingAPaidOrderReturnsPointsCouponAndStockExactlyOnce() {
+        var created = service.create(member, "refund", request(coupon, new BigDecimal("100")));
+        service.confirm(
+                member, created.orderNo(), Long.toString(created.paymentKey()), created.amount());
+        assertThat(balance()).isEqualByComparingTo("4900");
+        for (int i = 0; i < 2; i++)
+            assertThat(service.cancel(member, created.orderNo()).status()).isEqualTo("CANCELLED");
+        assertThat(balance()).isEqualByComparingTo("5000");
+        assertThat(reserved()).isZero();
+        assertThat(stock()).isEqualTo(10);
+        assertThat(couponState()).isEqualTo("ISSUED:free");
+        // The returned coupon and points can pay for another order.
+        assertThat(
+                        service.create(member, "again", request(coupon, new BigDecimal("5000")))
+                                .orderNo())
+                .isNotBlank();
+    }
+
+    @Test
+    void cancellingAnUnpaidOrderReleasesReservationsWithoutChangingTheBalance() {
+        var created = service.create(member, "unpaid", request(coupon, new BigDecimal("100")));
+        service.cancel(member, created.orderNo());
+        assertThat(balance()).isEqualByComparingTo("5000");
+        assertThat(reserved()).isZero();
+        assertThat(stock()).isEqualTo(10);
+        assertThat(couponState()).isEqualTo("ISSUED:free");
+    }
+
+    @Test
+    void foreignFailedAndHeldOrdersCannotBeCancelled() {
+        var created = service.create(member, "guarded", request(null, new BigDecimal("100")));
+        assertThatThrownBy(() -> service.cancel(member + 99999, created.orderNo()))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.status()).isEqualTo(404));
+        long id = service.detail(member, created.orderNo()).id();
+        service.holdForReconciliation(id, "test");
+        assertThatThrownBy(() -> service.cancel(member, created.orderNo()))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo("ORDER_UNDER_REVIEW"));
+        assertThat(reserved()).isEqualByComparingTo("100");
+        jdbc.update("delete from order_reconciliation_holds where order_id=?", id);
+        service.fail(
+                created.orderNo(), Long.toString(created.paymentKey()), created.amount(), "FAILED");
+        assertThatThrownBy(() -> service.cancel(member, created.orderNo()))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVALID_ORDER_STATE"));
+        assertThat(stock()).isEqualTo(10);
+    }
+
+    @Test
+    void historyPreviewsTheFirstItemOfEveryOrder() {
+        var other =
+                service.create(
+                        member,
+                        "preview",
+                        new CreateRequest(
+                                List.of(
+                                        new ItemRequest(4L, BigDecimal.ONE),
+                                        new ItemRequest(option, BigDecimal.ONE)),
+                                null,
+                                null,
+                                address));
+        service.create(member, "preview-2", request(null, null));
+        var rows = service.list(member, null, new PageQuery(0, 10)).items();
+        assertThat(rows).extracting(ListItem::itemCount).containsExactly(1, 2);
+        var preview = rows.getLast();
+        assertThat(preview.orderNo()).isEqualTo(other.orderNo());
+        assertThat(preview.firstItemName()).isEqualTo("카밍 시카 진정 크림 70ml");
+        assertThat(preview.thumbnailUrl()).startsWith("/images/products/");
+        var item = service.detail(member, other.orderNo()).items().getFirst();
+        assertThat(item.productId()).isEqualTo(3);
+        assertThat(item.productOptionId()).isEqualTo(4);
+        assertThat(item.thumbnailUrl()).isEqualTo(preview.thumbnailUrl());
+    }
+
     @Test
     void viewsAreOwnerScopedAndSummaryExcludesReservedPoints() {
         var created = service.create(member, "view", request(null, new BigDecimal("100")));

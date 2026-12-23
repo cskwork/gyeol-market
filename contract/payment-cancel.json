@@ -1,0 +1,17 @@
+{
+  "method": "POST",
+  "path": "/api/payments/cancel",
+  "status": 200,
+  "request": {
+    "orderNo": "20261028-CONTRACT-00001"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "orderId": 10001,
+      "orderNo": "20261028-CONTRACT-00001",
+      "status": "CANCELLED",
+      "paymentKey": "10003"
+    }
+  }
+}

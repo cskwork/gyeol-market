@@ -137,7 +137,7 @@ class BackendIntegrationTest extends EmbeddedDatabase {
                         jdbc.queryForObject(
                                 "select count(*) from flyway_schema_history where success",
                                 Integer.class))
-                .isEqualTo(17);
+                .isEqualTo(18);
         assertThat(jdbc.queryForObject("select count(*) from brand", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForObject("select count(*) from category", Integer.class))
                 .isEqualTo(3);
@@ -575,7 +575,7 @@ class BackendIntegrationTest extends EmbeddedDatabase {
     }
 
     @Test
-    void openApiDescribesAllThirtyStorefrontOperationsAndTheWebhook() throws Exception {
+    void openApiDescribesEveryStorefrontOperationAndTheWebhook() throws Exception {
         var document =
                 json(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn());
         int operations = 0;
@@ -590,7 +590,7 @@ class BackendIntegrationTest extends EmbeddedDatabase {
                         .isNotBlank();
             }
         }
-        assertThat(operations).isEqualTo(31);
+        assertThat(operations).isEqualTo(32);
         assertThat(
                         document.at(
                                         "/paths/~1api~1auth~1login/post/responses/429/headers/Retry-After")

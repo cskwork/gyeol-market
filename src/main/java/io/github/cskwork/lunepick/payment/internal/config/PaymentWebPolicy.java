@@ -35,6 +35,13 @@ public class PaymentWebPolicy implements WebPolicyContributor {
                         0),
                 new RateLimitRule(
                         HttpMethod.POST,
+                        "/api/payments/cancel",
+                        "payment-cancel-member",
+                        confirmCapacity,
+                        RateLimitKey.MEMBER,
+                        0),
+                new RateLimitRule(
+                        HttpMethod.POST,
                         "/api/payments/webhook",
                         "payment-webhook",
                         properties.webhookRequestsPerMinute(),

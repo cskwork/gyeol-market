@@ -6,6 +6,7 @@ import type { ProductListItem, SortOption, PageMeta } from '@/lib/types'
 import ProductCard from '@/components/ProductCard/ProductCard'
 import FilterBar from '@/components/FilterBar/FilterBar'
 import { useCategoryTree, pouchStyle } from '@/lib/categories'
+import { usePageTitle } from '@/lib/usePageTitle'
 import styles from './ProductList.module.css'
 
 const PAGE_SIZE = 20
@@ -32,6 +33,7 @@ export default function ProductList() {
   const { data: tree } = useCategoryTree()
   const category = tree?.categories.find((c) => String(c.id) === categoryId)
   const categoryName = category?.name
+  usePageTitle(categoryName ?? '카테고리')
 
   const {
     data,

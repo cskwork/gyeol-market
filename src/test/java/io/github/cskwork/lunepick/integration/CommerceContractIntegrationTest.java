@@ -196,5 +196,15 @@ class CommerceContractIntegrationTest extends EmbeddedDatabase {
                                         + " event_id='contract-webhook-event'",
                                 Integer.class))
                 .isEqualTo(1);
+        Map<String, Object> cancellation = Map.of("orderNo", order.get("orderNo").asText());
+        var cancelled = fixture("payment-cancel", null, cancellation, null);
+        var repeated = fixture("payment-cancel", null, cancellation, null);
+        assertThat(contracts.response(repeated)).isEqualTo(contracts.response(cancelled));
+        assertThat(contracts.response(cancelled).at("/data/status").asText())
+                .isEqualTo("CANCELLED");
+        var refunded = contracts.response(call("GET", "/api/me/summary", null, null));
+        assertThat(refunded.at("/data/pointBalance").decimalValue()).isEqualByComparingTo("5000");
+        assertThat(refunded.at("/data/usableCouponCount").asInt()).isEqualTo(3);
+        fixture("error-invalid-order-state", null, payment, null);
     }
 }

@@ -2,7 +2,7 @@
 
 Operational reference for the backend. Start with the [README](../README.md) and [architecture overview](architecture.md); design rationale is in the [ADRs](adr/README.md).
 
-The backend is a Java 21, Spring Boot 4.1.2 modular monolith backed by PostgreSQL. The React storefront defines the public response envelope and the fields its pages consume. All 30 storefront operations are implemented; the payment webhook is an additional provider endpoint.
+The backend is a Java 21, Spring Boot 4.1.2 modular monolith backed by PostgreSQL. The React storefront defines the public response envelope and the fields its pages consume. All 30 recovered storefront operations and order cancellation are implemented; the payment webhook is an additional provider endpoint.
 
 ## Storefront read fields
 
@@ -66,9 +66,9 @@ Responses use `{success,data?,meta?,error?}`. Absent envelope fields are omitted
 | coupon (1) | GET `/api/me/coupons` |
 | wishlist (3) | GET/POST `/api/me/wishlist`; DELETE `/api/me/wishlist/{productId}` |
 | order (4) | POST/GET `/api/orders`; GET `/api/orders/{orderNo}`; GET `/api/me/summary` |
-| payment (1) | POST `/api/payments/confirm` |
+| payment (2) | POST `/api/payments/confirm`, `/api/payments/cancel` |
 
-The recovered browser has no anonymous-cart write operation. `/api/cart/merge` therefore returns zero merged items; there are no guest staging tables. Cart quantity PATCH sets an absolute quantity in one owner-qualified UPDATE. Address creation handles the default address atomically.
+The storefront keeps a visitor's cart in the browser and moves it with POST `/api/cart/items` after sign-in. There are no guest staging tables, so `/api/cart/merge` returns zero merged items. Cart quantity PATCH sets an absolute quantity in one owner-qualified UPDATE. Address creation handles the default address atomically.
 
 The normal frontend build is served at `/app/`. Non-asset deep links resolve to the built entry point; missing assets stay 404. The development server proxies `/api` and `/images` using `VITE_API_PROXY_TARGET`. The standalone demo build includes its seed images and requires no backend.
 
@@ -88,7 +88,7 @@ Pending orders with open payment reconciliation are held out of expiry through a
 
 The provider callback is `POST /api/payments/webhook`, capped at 16,384 bytes and protected by an IP budget. Send Unix epoch seconds as `X-PG-Timestamp` and a hexadecimal HMAC-SHA256 as `X-PG-Signature`. The signed bytes are the exact timestamp, a period, then the raw UTF-8 body. The accepted clock difference is at most 300 seconds.
 
-Webhook JSON contains `eventId`, `orderNo`, `paymentKey`, `amount` and `status` (`CONFIRMED`, `FAILED` or `CANCELLED`). A unique event ID deduplicates retries, and the body hash rejects changed payloads for the same ID. Contradictory terminal events, including FAILED/CANCELLED after PAID or CONFIRMED after expiry/failure, persist as `NEEDS_REVIEW` and receive HTTP 200. Signed webhook amount/key mismatches also persist as `NEEDS_REVIEW` and receive HTTP 200. Review creation logs WARN with order ID, event ID and reason and increments `lunepick.payment.webhook.needs_review` only after commit. Their order reference, payment key, amount and requested transition remain available for refund/manual reconciliation; they do not mutate the settled order. Paid refunds are not implemented.
+Webhook JSON contains `eventId`, `orderNo`, `paymentKey`, `amount` and `status` (`CONFIRMED`, `FAILED` or `CANCELLED`). A unique event ID deduplicates retries, and the body hash rejects changed payloads for the same ID. Contradictory terminal events, including FAILED/CANCELLED after PAID or CONFIRMED after expiry/failure, persist as `NEEDS_REVIEW` and receive HTTP 200. Signed webhook amount/key mismatches also persist as `NEEDS_REVIEW` and receive HTTP 200. Review creation logs WARN with order ID, event ID and reason and increments `lunepick.payment.webhook.needs_review` only after commit. Their order reference, payment key, amount and requested transition remain available for refund/manual reconciliation; they do not mutate the settled order. A member cancels an order in full through `/api/payments/cancel`; see [architecture](architecture.md).
 
 ## Events, search and retention
 

@@ -21,7 +21,10 @@
           "optionName": "기본",
           "unitPrice": 25200,
           "quantity": 2,
-          "totalAmount": 50400
+          "totalAmount": 50400,
+          "productId": 3,
+          "productOptionId": 4,
+          "thumbnailUrl": "/images/products/dermaharang-calming-cica-cream-70ml.png"
         }
       ],
       "delivery": {

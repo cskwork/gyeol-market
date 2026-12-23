@@ -4,19 +4,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiGetPage, ApiError, getAccessToken } from '@/lib/api'
 import { addToCart } from '@/lib/cart'
 import { addWishlist, removeWishlist, listWishlist } from '@/lib/wishlist'
-import type { ProductDetail as ProductDetailType, PageMeta } from '@/lib/types'
+import type { AddToCartRequest, ProductDetail as ProductDetailType, PageMeta } from '@/lib/types'
 import type { SelectedOption } from '@/components/QuantityOptionSelector/QuantityOptionSelector'
 import ImageCarousel from '@/components/ImageCarousel/ImageCarousel'
 import PriceDisplay from '@/components/PriceDisplay/PriceDisplay'
 import RatingStars from '@/components/RatingStars/RatingStars'
 import QuantityOptionSelector from '@/components/QuantityOptionSelector/QuantityOptionSelector'
 import ReviewBlock from '@/components/ReviewBlock/ReviewBlock'
+import { formatKrw } from '@/lib/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 import styles from './ProductDetail.module.css'
 import { IS_DEMO } from '@/lib/demo'
-
-function formatKrw(n: number): string {
-  return n.toLocaleString('ko-KR') + '원'
-}
 
 // Review shape returned by GET /api/products/{productId}/reviews
 interface ProductReview {
@@ -57,7 +55,7 @@ function ProductDetailView() {
 
   const [selectedOptions, setSelectedOptions] = useState<SelectedOption[]>([])
   const [plainQty, setPlainQty] = useState(1)
-  const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ message: string; cartLink?: boolean } | null>(null)
   // Wishlist — optimistic local state + API mutations
   const [wishlistPending, setWishlistPending] = useState(false)
   const [isWishlisted, setIsWishlisted] = useState(false)
@@ -110,59 +108,52 @@ function ProductDetailView() {
     setAccMeta(latestReviewPage.meta)
   }, [latestReviewPage, reviewPage])
 
+  usePageTitle(product?.productName)
+
   const { mutateAsync: addToCartAsync, isPending: addingToCart } = useMutation({
-    mutationFn: addToCart,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['cart'] })
-      showToast('장바구니에 담았습니다.')
+    mutationFn: async (items: AddToCartRequest[]) => {
+      if (!product) return
+      for (const item of items) await addToCart(item, product)
     },
+    onSuccess: () => setToast({ message: '장바구니에 담았습니다.', cartLink: true }),
     onError: (err: unknown) => {
       if (err instanceof ApiError && err.status === 401) {
         navigate('/login', { state: { from: `/products/${id}` }, replace: true })
       } else {
-        const msg = err instanceof Error ? err.message : '오류가 발생했습니다.'
-        showToast(msg)
+        showToast(err instanceof Error ? err.message : '장바구니에 담지 못했습니다. 다시 시도해주세요.')
       }
     },
+    // Some options may be in the cart even when a later one failed.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
   })
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg)
-    setTimeout(() => setToastMsg(null), 2500)
-  }
+  const showToast = (message: string) => setToast({ message })
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), toast.cartLink ? 5000 : 2500)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   // Returns true if the add-to-cart request(s) were dispatched successfully
   const dispatchAddToCart = useCallback(async (): Promise<boolean> => {
-    if (!getAccessToken()) {
-      navigate('/login', { state: { from: `/products/${id}` }, replace: true })
-      return false
-    }
     if (!product) return false
 
-    if (product.options.length === 0) {
-      try {
-        await addToCartAsync({ productOptionId: product.productId, quantity: plainQty })
-        return true
-      } catch {
-        return false
-      }
-    }
-
-    if (selectedOptions.length === 0) {
+    if (product.options.length > 0 && selectedOptions.length === 0) {
       showToast('옵션을 선택해주세요.')
       return false
     }
 
+    const items = product.options.length === 0
+      ? [{ productOptionId: product.productId, quantity: plainQty }]
+      : selectedOptions.map((option) => ({ productOptionId: option.optionId, quantity: option.quantity }))
     try {
-      // Add all selected options; await the last one so navigate waits for completion
-      for (const opt of selectedOptions) {
-        await addToCartAsync({ productOptionId: opt.optionId, quantity: opt.quantity })
-      }
+      await addToCartAsync(items)
       return true
     } catch {
       return false
     }
-  }, [product, selectedOptions, plainQty, addToCartAsync, navigate, id])
+  }, [product, selectedOptions, plainQty, addToCartAsync])
 
   const handleAddToCart = useCallback(() => {
     dispatchAddToCart()
@@ -479,12 +470,15 @@ function ProductDetailView() {
         </button>
       </div>
 
-      {/* Toast notification */}
-      {toastMsg && (
-        <div className={styles.toast} role="status" aria-live="polite">
-          {toastMsg}
-        </div>
-      )}
+      {/* The live region stays mounted so screen readers announce each message. */}
+      <div className={styles.toastRegion} role="status">
+        {toast && (
+          <div className={styles.toast}>
+            {toast.message}
+            {toast.cartLink && <Link to="/cart" className={styles.toastLink}>장바구니 보기</Link>}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

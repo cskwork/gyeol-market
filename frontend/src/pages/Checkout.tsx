@@ -2,7 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchCart } from '@/lib/cart'
-import { fetchAddresses, createOrder, confirmPayment, createAddress, insufficientPointsMessage } from '@/lib/orders'
+import { fetchAddresses, createOrder, confirmPayment, createAddress, insufficientPointsMessage, refreshAfterOrderChange } from '@/lib/orders'
+import { couponDiscount, isCouponAvailable, meetsCouponMinimum, quoteOrder, type MemberCoupon } from '@/lib/pricing'
+import { formatKrw } from '@/lib/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { getMySummary } from '@/lib/mypage'
 import { apiGet, ApiError } from '@/lib/api'
 import { useRequireAuth } from '@/lib/useRequireAuth'
@@ -11,13 +14,6 @@ import styles from './Checkout.module.css'
 import { IS_DEMO } from '@/lib/demo'
 import { normalizeAddress, addressError } from '@/lib/address'
 import ShoppingSteps from '@/components/ShoppingSteps/ShoppingSteps'
-
-function formatKrw(n: number): string {
-  return n.toLocaleString('ko-KR') + '원'
-}
-
-const SHIPPING_THRESHOLD = 30_000
-const SHIPPING_FEE = 3_000
 
 interface AddressFormData {
   recipientName: string
@@ -37,34 +33,9 @@ const emptyForm: AddressFormData = {
   isDefault: false,
 }
 
-// Shape of GET /api/me/coupons response items (MemberCouponStatus: ISSUED, USED, EXPIRED, REVOKED)
-interface MemberCouponItem {
-  id: number
-  couponId: number
-  couponName: string
-  discountType: 'FIXED_AMOUNT' | 'PERCENTAGE' | 'FREE_SHIPPING'
-  discountValue: number
-  minOrderAmount: number | null
-  expiresAt: string | null
-  status: 'ISSUED' | 'USED' | 'EXPIRED' | 'REVOKED'
-  issuedAt: string | null
-}
-
-// Preview of the coupon discount. Mirrors CouponService.calculateDiscountAmount +
-// OrderPricingCalculator (HALF_UP to the won) so the shown total matches what the
-// server charges; the server remains the source of truth.
-function calcCouponDiscount(coupon: MemberCouponItem, orderAmount: number): number {
-  if (coupon.discountType === 'FIXED_AMOUNT') {
-    return Math.min(coupon.discountValue, orderAmount)
-  }
-  if (coupon.discountType === 'PERCENTAGE') {
-    return Math.round((orderAmount * coupon.discountValue) / 100)
-  }
-  return 0
-}
-
 export default function Checkout() {
   useRequireAuth()
+  usePageTitle('주문 확인')
 
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -105,7 +76,7 @@ export default function Checkout() {
   const { data: coupons, isLoading: couponsLoading, isError: couponsError, refetch: refetchCoupons } = useQuery({
     queryKey: ['my-coupons'],
     // Fetch all coupons; filter ISSUED (usable) client-side
-    queryFn: ({ signal }) => apiGet<MemberCouponItem[]>('/me/coupons', signal),
+    queryFn: ({ signal }) => apiGet<MemberCoupon[]>('/me/coupons', signal),
   })
 
   // Auto-select default address when addresses load
@@ -132,40 +103,16 @@ export default function Checkout() {
   })
 
   // Derived values
-  const baseShippingFee =
-    cart && cart.totalAmount > 0 && cart.totalAmount < SHIPPING_THRESHOLD
-      ? SHIPPING_FEE
-      : 0
-  const productAmount = cart ? cart.totalAmount : 0
-
-  const selectedCoupon = coupons?.find((c) => c.id === selectedCouponId && c.status === 'ISSUED' &&
-    (c.minOrderAmount === null || productAmount >= c.minOrderAmount) &&
-    (!c.expiresAt || new Date(c.expiresAt).getTime() > Date.now())) ?? null
-  // A FREE_SHIPPING coupon waives the shipping fee (OrderPricing's freeShipping
-  // flag; the demo mock does the same). The summary keeps the fee on its own row
-  // and shows the waived amount as the coupon discount, like other coupons.
-  const shippingFee = baseShippingFee
-  const couponDiscount = selectedCoupon
-    ? selectedCoupon.discountType === 'FREE_SHIPPING'
-      ? baseShippingFee
-      : calcCouponDiscount(selectedCoupon, productAmount)
-    : 0
-
+  const productAmount = cart?.totalAmount ?? 0
+  const selectedCoupon = coupons?.find((c) => c.id === selectedCouponId
+    && isCouponAvailable(c) && meetsCouponMinimum(c, productAmount)) ?? null
   const pointBalance = mySummary?.pointBalance ?? 0
-  // The maximum points that can be applied is limited by both the balance
-  // and the order subtotal (product + shipping) so points never exceed what's owed.
-  const orderSubtotal = productAmount + shippingFee - couponDiscount
-  const maxApplicablePoints = Math.min(pointBalance, Math.max(0, orderSubtotal))
-  const usePointAmount = Math.max(0, Math.min(maxApplicablePoints, parseInt(pointInput || '0', 10) || 0))
   const requestedPoints = Number(pointInput || '0')
+  // The fee keeps its own row; a free-shipping coupon shows up as a coupon discount.
+  const quote = quoteOrder({ productAmount, coupon: selectedCoupon, points: requestedPoints, pointBalance })
   const pointError = requestedPoints > pointBalance
     ? `보유 포인트(${formatKrw(pointBalance)})를 초과할 수 없습니다.`
-    : requestedPoints > orderSubtotal ? '포인트는 주문금액을 초과할 수 없습니다.' : null
-
-  const orderTotal = Math.max(
-    0,
-    orderSubtotal - usePointAmount,
-  )
+    : requestedPoints > quote.payable ? '포인트는 주문금액을 초과할 수 없습니다.' : null
 
   const handlePointInputChange = (raw: string) => {
     // Allow only digits
@@ -174,7 +121,7 @@ export default function Checkout() {
   }
 
   const handleUseAllPoints = () => {
-    setPointInput(String(maxApplicablePoints))
+    setPointInput(String(quote.maxPoints))
   }
 
   // Place order mutation
@@ -191,7 +138,7 @@ export default function Checkout() {
         })),
         deliveryAddressId: selectedAddressId,
         couponId: selectedCoupon?.id ?? null,
-        usePointAmount: usePointAmount > 0 ? usePointAmount : null,
+        usePointAmount: quote.pointsUsed > 0 ? quote.pointsUsed : null,
       }
       const signature = JSON.stringify(body)
       if (attemptRef.current?.signature !== signature) {
@@ -214,18 +161,15 @@ export default function Checkout() {
     },
     onSuccess: ({ orderNo }) => {
       attemptRef.current = null
-      // The order consumed cart lines, points, and possibly a coupon.
-      for (const key of ['cart', 'my-summary', 'mySummary', 'my-coupons', 'myOrders']) {
-        void queryClient.invalidateQueries({ queryKey: [key] })
-      }
-      navigate(`/orders/${encodeURIComponent(orderNo)}`, { replace: true })
+      refreshAfterOrderChange(queryClient)
+      navigate(`/orders/${encodeURIComponent(orderNo)}`, { replace: true, state: { justOrdered: true } })
     },
     onError: (err: unknown) => {
       if (err instanceof ApiError && err.code === 'INSUFFICIENT_POINTS') {
         // The balance may have changed since the page loaded: reload it so the
         // inline check below the input reflects the server's current balance.
         void queryClient.invalidateQueries({ queryKey: ['my-summary'] })
-        setGlobalError(insufficientPointsMessage(usePointAmount, orderSubtotal))
+        setGlobalError(insufficientPointsMessage(quote.pointsUsed, quote.payable))
         return
       }
       const msg =
@@ -291,9 +235,7 @@ export default function Checkout() {
     )
   }
 
-  // ISSUED = usable (not yet used, not expired/revoked)
-  const availableCoupons = coupons?.filter((c) => c.status === 'ISSUED' &&
-    (!c.expiresAt || new Date(c.expiresAt).getTime() > Date.now())) ?? []
+  const availableCoupons = coupons?.filter((coupon) => isCouponAvailable(coupon)) ?? []
 
   return (
     <div className={styles.page}>
@@ -534,11 +476,9 @@ export default function Checkout() {
                       </li>
 
                       {availableCoupons.map((coupon) => {
-                        const discount = calcCouponDiscount(coupon, productAmount)
+                        const discount = Math.round(couponDiscount(coupon, productAmount))
                         const isSelected = selectedCouponId === coupon.id
-                        const meetsMin =
-                          coupon.minOrderAmount === null ||
-                          productAmount >= coupon.minOrderAmount
+                        const meetsMin = meetsCouponMinimum(coupon, productAmount)
                         return (
                           <li key={coupon.id}>
                             <button
@@ -596,7 +536,7 @@ export default function Checkout() {
                   type="button"
                   className={styles.pointAllBtn}
                   onClick={handleUseAllPoints}
-                  disabled={maxApplicablePoints === 0}
+                  disabled={quote.maxPoints === 0}
                 >
                   전액 사용
                 </button>
@@ -608,9 +548,9 @@ export default function Checkout() {
                 </p>
               )}
 
-              {usePointAmount > 0 && !pointError && (
+              {quote.pointsUsed > 0 && !pointError && (
                 <p className={styles.pointApplied}>
-                  {formatKrw(usePointAmount)} 포인트 적용
+                  {formatKrw(quote.pointsUsed)} 포인트 적용
                 </p>
               )}
             </section>
@@ -651,26 +591,26 @@ export default function Checkout() {
               <div className={styles.summaryRow}>
                 <dt>배송비</dt>
                 <dd>
-                  {shippingFee === 0 ? (
+                  {quote.shipping === 0 ? (
                     <span className={styles.freeLabel}>무료</span>
                   ) : (
-                    formatKrw(shippingFee)
+                    formatKrw(quote.shipping)
                   )}
                 </dd>
               </div>
-              {couponDiscount > 0 && (
+              {quote.discount > 0 && (
                 <div className={styles.summaryRow}>
                   <dt>쿠폰 할인</dt>
-                  <dd className={styles.discountAmount}>-{formatKrw(couponDiscount)}</dd>
+                  <dd className={styles.discountAmount}>-{formatKrw(quote.discount)}</dd>
                 </div>
               )}
-              {usePointAmount > 0 && (
+              {quote.pointsUsed > 0 && (
                 <div className={styles.summaryRow}>
                   <dt>포인트 사용</dt>
-                  <dd className={styles.discountAmount}>-{formatKrw(usePointAmount)}</dd>
+                  <dd className={styles.discountAmount}>-{formatKrw(quote.pointsUsed)}</dd>
                 </div>
               )}
-              {couponDiscount === 0 && usePointAmount === 0 && (
+              {quote.discount === 0 && quote.pointsUsed === 0 && (
                 <div className={styles.summaryRow}>
                   <dt>할인</dt>
                   <dd className={styles.noDiscount}>없음</dd>
@@ -680,7 +620,7 @@ export default function Checkout() {
 
             <div className={styles.totalRow}>
               <span className={styles.totalLabel}>총 결제 금액</span>
-              <strong className={styles.totalAmount}>{formatKrw(orderTotal)}</strong>
+              <strong className={styles.totalAmount}>{formatKrw(quote.total)}</strong>
             </div>
 
             {globalError && (
@@ -702,7 +642,7 @@ export default function Checkout() {
               }
               aria-busy={placeMutation.isPending}
             >
-              {placeMutation.isPending ? '주문 처리 중...' : `${formatKrw(orderTotal)} ${IS_DEMO ? '데모 주문하기' : '결제하기'}`}
+              {placeMutation.isPending ? '주문 처리 중...' : `${formatKrw(quote.total)} ${IS_DEMO ? '데모 주문하기' : '결제하기'}`}
             </button>
 
             {!selectedAddressId && <p className={styles.disclaimer}>배송지를 추가하면 주문할 수 있습니다.</p>}

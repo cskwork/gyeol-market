@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
+import { usePageTitle } from '@/lib/usePageTitle'
 import styles from './NotFound.module.css'
 
 export default function NotFound() {
+  usePageTitle('페이지를 찾을 수 없습니다')
   return (
     <div className={styles.page}>
       <div className={styles.inner}>

@@ -7,7 +7,7 @@ import Signup from './pages/auth/Signup'
 import ProductDetail from './pages/ProductDetail'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
-import OrderComplete from './pages/OrderComplete'
+import OrderDetail from './pages/OrderDetail'
 import Search from './pages/Search'
 import ProductList from './pages/ProductList'
 import MyPage from './pages/MyPage'
@@ -36,8 +36,8 @@ export default function App() {
         <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/checkout" element={<Checkout />} />
-        <Route path="/order/complete" element={<OrderComplete />} />
-        <Route path="/orders/:orderNo" element={<OrderComplete />} />
+        <Route path="/order/complete" element={<OrderDetail />} />
+        <Route path="/orders/:orderNo" element={<OrderDetail />} />
         <Route path="/search" element={<Search />} />
         <Route path="/category/:id" element={<ProductList />} />
         <Route path="/mypage" element={<MyPage />} />

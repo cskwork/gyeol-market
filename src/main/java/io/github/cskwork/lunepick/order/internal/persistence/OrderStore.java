@@ -13,7 +13,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -206,13 +209,15 @@ public class OrderStore {
         jdbc.sql("update orders set status=? where id=?").params(status, id).update();
     }
 
-    public List<ItemResponse> items(long id) {
+    public List<ItemRow> items(long id) {
         return jdbc.sql("select * from order_items where order_id=? order by position")
                 .params(id)
                 .query(
                         (rs, n) ->
-                                new ItemResponse(
+                                new ItemRow(
                                         rs.getLong("id"),
+                                        rs.getLong("product_id"),
+                                        rs.getLong("product_option_id"),
                                         rs.getString("product_name"),
                                         rs.getString("option_name"),
                                         rs.getBigDecimal("unit_price"),
@@ -221,19 +226,21 @@ public class OrderStore {
                 .list();
     }
 
-    public Detail detail(Row o) {
-        return new Detail(
-                o.id(),
-                o.orderNo(),
-                o.status(),
-                o.subtotal(),
-                o.discount(),
-                o.points(),
-                o.shipping(),
-                o.amount(),
-                items(o.id()),
-                o.delivery(),
-                o.createdAt());
+    /** First line and line count of each order, for one page of order history. */
+    public Map<Long, ItemPreview> itemPreviews(List<Long> orderIds) {
+        if (orderIds.isEmpty()) return Map.of();
+        return jdbc
+                .sql(
+                        """
+                        SELECT DISTINCT ON (order_id) order_id, product_id, product_name,
+                               count(*) OVER (PARTITION BY order_id) AS item_count
+                        FROM order_items WHERE order_id IN (:ids) ORDER BY order_id, position
+                        """)
+                .param("ids", orderIds)
+                .query(ItemPreview.class)
+                .list()
+                .stream()
+                .collect(Collectors.toMap(ItemPreview::orderId, Function.identity()));
     }
 
     public long count(long memberId, String status) {
@@ -245,22 +252,12 @@ public class OrderStore {
                 .single();
     }
 
-    public List<ListItem> list(long memberId, String status, PageQuery page) {
+    public List<Row> list(long memberId, String status, PageQuery page) {
         return jdbc.sql(
                         "select * from orders where member_id=? and (?::text is null or status=?)"
                                 + " order by created_at desc,id desc limit ? offset ?")
                 .params(memberId, status, status, page.limit(), page.offset())
-                .query(
-                        (rs, n) -> {
-                            Row o = row(rs, n);
-                            return new ListItem(
-                                    o.id(),
-                                    o.orderNo(),
-                                    o.status(),
-                                    o.subtotal(),
-                                    o.amount(),
-                                    o.createdAt());
-                        })
+                .query(this::row)
                 .list();
     }
 
@@ -286,6 +283,18 @@ public class OrderStore {
                         rs.getString("address_detail")),
                 rs.getTimestamp("created_at").toInstant());
     }
+
+    public record ItemRow(
+            long id,
+            long productId,
+            long optionId,
+            String productName,
+            String optionName,
+            BigDecimal unitPrice,
+            int quantity,
+            BigDecimal totalAmount) {}
+
+    public record ItemPreview(long orderId, long productId, String productName, int itemCount) {}
 
     public record StockLine(long optionId, int quantity) {}
 

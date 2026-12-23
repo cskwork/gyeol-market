@@ -14,6 +14,8 @@ import java.net.SocketTimeoutException;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +59,8 @@ class PaymentGatewayIntegrationTest extends EmbeddedDatabase {
         boolean rejectCancellation;
         boolean timeout;
         boolean transportError;
+        boolean cancelTimeout;
+        boolean failCancelCommit;
         int confirmations;
         int cancellations;
 
@@ -96,6 +100,15 @@ class PaymentGatewayIntegrationTest extends EmbeddedDatabase {
         public void cancel(String key, String no, BigDecimal amount) {
             cancellations++;
             if (reject || rejectCancellation) throw PaymentGateway.Failure.declined();
+            if (cancelTimeout) throw new IllegalStateException("synthetic cancel timeout");
+            if (failCancelCommit)
+                TransactionSynchronizationManager.registerSynchronization(
+                        new TransactionSynchronization() {
+                            @Override
+                            public void beforeCommit(boolean readOnly) {
+                                throw new IllegalStateException("synthetic refund commit failure");
+                            }
+                        });
         }
     }
 
@@ -106,6 +119,8 @@ class PaymentGatewayIntegrationTest extends EmbeddedDatabase {
         gateway.rejectCancellation = false;
         gateway.timeout = false;
         gateway.transportError = false;
+        gateway.cancelTimeout = false;
+        gateway.failCancelCommit = false;
         gateway.confirmations = 0;
         gateway.cancellations = 0;
         member =
@@ -443,6 +458,95 @@ class PaymentGatewayIntegrationTest extends EmbeddedDatabase {
                                         }))
                 .hasMessageContaining("synthetic local failure");
         assertCompensatedRollback("FAILED");
+    }
+
+    @Test
+    void declinedRefundKeepsThePaidOrderAndCanBeRetried() {
+        confirm();
+        gateway.rejectCancellation = true;
+        assertThatThrownBy(() -> payments.cancel(member, order.orderNo()))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo("PAYMENT_CANCEL_REJECTED"));
+        assertPaidAndSettled();
+        assertThat(reviewCount()).isZero();
+        gateway.rejectCancellation = false;
+        assertThat(payments.cancel(member, order.orderNo()).status()).isEqualTo("CANCELLED");
+        assertThat(orders.detail(member, order.orderNo()).status()).isEqualTo("CANCELLED");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM payment_confirmations WHERE order_no=? AND cancelled_at IS NOT NULL",
+                                String.class,
+                                order.orderNo()))
+                .isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void unknownRefundOutcomeKeepsThePaidOrderAndHoldsItForReview() {
+        confirm();
+        gateway.cancelTimeout = true;
+        assertThatThrownBy(() -> payments.cancel(member, order.orderNo()))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo("PAYMENT_CANCEL_UNKNOWN"));
+        assertPaidAndSettled();
+        assertRefundReview("GATEWAY_CANCEL_OUTCOME_UNKNOWN");
+    }
+
+    @Test
+    void refundWithoutALocalCommitIsHeldForReview() {
+        confirm();
+        gateway.failCancelCommit = true;
+        assertThatThrownBy(() -> payments.cancel(member, order.orderNo()))
+                .hasMessageContaining("synthetic refund commit failure");
+        assertPaidAndSettled();
+        assertRefundReview("CANCELLATION_SUCCEEDED_LOCAL_COMMIT_FAILED");
+    }
+
+    @Test
+    void concurrentCancellationsRefundOnce() throws Exception {
+        confirm();
+        try (var workers = Executors.newFixedThreadPool(4)) {
+            Callable<String> cancel = () -> payments.cancel(member, order.orderNo()).status();
+            var attempts = workers.invokeAll(Collections.nCopies(4, cancel));
+            for (var attempt : attempts) assertThat(attempt.get()).isEqualTo("CANCELLED");
+        }
+        assertThat(gateway.cancellations).isEqualTo(1);
+        assertThat(points()).isEqualByComparingTo("5000");
+        assertThat(stock()).isEqualTo(2);
+    }
+
+    private BigDecimal points() {
+        return jdbc.queryForObject(
+                "select point_balance from members where id=?", BigDecimal.class, member);
+    }
+
+    private long stock() {
+        return jdbc.queryForObject(
+                "select available_quantity from product_option where id=?", Long.class, option);
+    }
+
+    private void assertPaidAndSettled() {
+        assertThat(orders.detail(member, order.orderNo()).status()).isEqualTo("PAID");
+        assertThat(points()).isEqualByComparingTo("4900");
+        assertThat(stock()).isEqualTo(1);
+    }
+
+    private void assertRefundReview(String reason) {
+        assertThat(gateway.cancellations).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT reason FROM payment_reconciliation_cases WHERE order_no=?",
+                                String.class,
+                                order.orderNo()))
+                .isEqualTo(reason);
+        assertThat(holdCount()).isEqualTo(1);
+        // A retry must not move money again while an operator reconciles the order.
+        assertThatThrownBy(() -> payments.cancel(member, order.orderNo()))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo("ORDER_UNDER_REVIEW"));
+        assertThat(gateway.cancellations).isEqualTo(1);
     }
 
     private void assertCompensatedRollback(String cancellation) {

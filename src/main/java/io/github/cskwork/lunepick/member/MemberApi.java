@@ -15,5 +15,8 @@ public interface MemberApi {
 
     void releasePoints(long memberId, BigDecimal amount);
 
+    /** Returns points that an earlier settlement already deducted. */
+    void refundPoints(long memberId, BigDecimal amount);
+
     record MemberSummary(long memberId, String name) {}
 }

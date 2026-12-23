@@ -88,6 +88,31 @@ class PaymentControllerTest {
     }
 
     @Test
+    void cancellationUsesAuthenticatedMemberAndRejectsBlankOrderNumbers() throws Exception {
+        when(payments.cancel(7, "O-1"))
+                .thenReturn(new PaymentService.Confirmation(1, "O-1", "CANCELLED", "100001"));
+        mvc.perform(
+                        post("/api/payments/cancel")
+                                .with(jwt().jwt(j -> j.subject("7")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"orderNo\":\"O-1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        mvc.perform(
+                        post("/api/payments/cancel")
+                                .with(jwt().jwt(j -> j.subject("7")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"orderNo\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(
+                        post("/api/payments/cancel")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"orderNo\":\"O-1\"}"))
+                .andExpect(status().isUnauthorized());
+        verify(payments, times(1)).cancel(anyLong(), anyString());
+    }
+
+    @Test
     void confirmationPreservesAmountMismatchResponse() throws Exception {
         when(payments.confirm(anyLong(), anyString(), anyString(), any()))
                 .thenThrow(

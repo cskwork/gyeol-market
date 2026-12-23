@@ -99,6 +99,18 @@ class JdbcCouponStore implements CouponStore {
                 .update();
     }
 
+    public void restore(long memberId, long memberCouponId, long orderId) {
+        jdbc.sql(
+                        """
+                        UPDATE member_coupon SET status = 'ISSUED', reserved_order_id = NULL
+                        WHERE member_id = :member AND id = :id AND reserved_order_id = :orderId AND status = 'USED'
+                        """)
+                .param("member", memberId)
+                .param("id", memberCouponId)
+                .param("orderId", orderId)
+                .update();
+    }
+
     public long usableCount(long memberId) {
         return jdbc.sql(
                         "SELECT count(*) FROM member_coupon WHERE member_id = :member AND status ="

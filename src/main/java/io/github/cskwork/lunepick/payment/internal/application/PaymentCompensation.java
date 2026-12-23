@@ -11,6 +11,10 @@ public interface PaymentCompensation {
     enum CompletionOutcome {
         ROLLED_BACK,
         UNKNOWN,
-        GATEWAY_UNKNOWN
+        GATEWAY_UNKNOWN,
+        /** The provider may or may not have refunded a member's cancellation. */
+        CANCELLATION_UNKNOWN,
+        /** The provider refunded, but the local cancellation did not verifiably commit. */
+        CANCELLATION_NOT_COMMITTED
     }
 }

@@ -12,18 +12,18 @@ Each module keeps implementation under `internal/`; other modules may only use t
 | --- | --- | --- | --- |
 | `catalog` | `CatalogApi` (search snapshots, product summaries), `CatalogStockApi` (option snapshots, `reserve`, `release`) | `ProductChanged(productId)` | - |
 | `search` | `SearchApi` (search, autocomplete, popular) | - | `CatalogApi`; listens to `ProductChanged` |
-| `member` | `MemberApi` (member lookup, `availablePoints`, `reservePoints`, `settlePoints`, `releasePoints`) | `MemberRegistered(memberId)` | - |
-| `coupon` | `CouponApi` (`list`, `reserve`, `redeem`, `release`, `usableCount`) | - | listens to `MemberRegistered` (welcome coupons) |
+| `member` | `MemberApi` (member lookup, `availablePoints`, `reservePoints`, `settlePoints`, `releasePoints`, `refundPoints`) | `MemberRegistered(memberId)` | - |
+| `coupon` | `CouponApi` (`list`, `reserve`, `redeem`, `release`, `restore`, `usableCount`) | - | listens to `MemberRegistered` (welcome coupons) |
 | `cart` | `CartApi` (`selectedItemIds`, `clearPurchased`) | - | `CatalogStockApi`, `CatalogApi` |
 | `address` | `AddressApi` (`owned`) | - | - |
 | `wishlist` | `WishlistApi` (`list`, `add`, `remove`) | - | `CatalogApi` |
-| `order` | `OrderApi` (`paymentTarget`, `confirm`, `fail`, `holdForReconciliation`) | - | `CatalogStockApi`, `MemberApi`, `CartApi`, `AddressApi`, `CouponApi` |
+| `order` | `OrderApi` (`paymentTarget`, `confirm`, `fail`, `cancel`, `holdForReconciliation`) | - | `CatalogApi`, `CatalogStockApi`, `MemberApi`, `CartApi`, `AddressApi`, `CouponApi` |
 | `payment` | none (HTTP only); `internal/application/PaymentGateway` is the provider port | - | `OrderApi` |
 | `shared` | `ApiResponse`, `ApiException`, `PageQuery`, `PageMeta`, `WebPolicyContributor` | - | - |
 
 `shared` owns the platform: response envelope and error handler, `SecurityConfiguration`, the Bucket4j rate-limit filter, `RequestIdFilter`, SPA hosting at `/app/`, and outbox maintenance. Modules contribute their own public routes, rate budgets and ETag paths through `WebPolicyContributor`, so `shared` never lists business routes.
 
-Persistence style: JPA for member/session aggregates; `JdbcClient` with record mappings for catalog and commerce reads and set-based updates; `JdbcTemplate` for queue claims. Schema is managed by Flyway (`src/main/resources/db/migration`, V1 to V18; there is no V15), with `ddl-auto: validate` and open-in-view disabled. Money is `BigDecimal`, time is UTC `Instant` from an injected `Clock`.
+Persistence style: JPA for member/session aggregates; `JdbcClient` with record mappings for catalog and commerce reads and set-based updates; `JdbcTemplate` for queue claims. Schema is managed by Flyway (`src/main/resources/db/migration`, V1 to V19; there is no V15), with `ddl-auto: validate` and open-in-view disabled. Money is `BigDecimal`, time is UTC `Instant` from an injected `Clock`.
 
 ## Transactions and locking
 
@@ -63,7 +63,8 @@ stateDiagram-v2
     [*] --> PAYMENT_PENDING: POST /api/orders (reserve points, stock, coupon)
     PAYMENT_PENDING --> PAID: POST /api/payments/confirm, or webhook CONFIRMED
     PAYMENT_PENDING --> FAILED: webhook FAILED (release reservations)
-    PAYMENT_PENDING --> CANCELLED: webhook CANCELLED, or expiry after TTL (release reservations)
+    PAYMENT_PENDING --> CANCELLED: POST /api/payments/cancel, webhook CANCELLED, or expiry after TTL (release reservations)
+    PAID --> CANCELLED: POST /api/payments/cancel (refund, return points, stock and coupon)
     PAID --> [*]
     FAILED --> [*]
     CANCELLED --> [*]
@@ -83,6 +84,8 @@ stateDiagram-v2
 5. Outcomes: explicit `DECLINED` rolls back with no review case. `UNKNOWN` (timeout/transport) attempts a best-effort provider cancel and records `NEEDS_REVIEW` plus a hold in an independent transaction (`payment/internal/infrastructure/PaymentReconciliationRecorder.java`). If capture succeeded but the transaction rolls back (for example a deferred constraint fails at commit), the callback cancels at the provider and records a review case (`CaptureRollbackCompensator.java`). If the commit outcome is unknown, it records a review case without cancelling, because the commit may have succeeded.
 
 Trade-off: the order row lock and a pooled connection are held during the provider call. A real adapter needs bounded timeouts, capped concurrent captures, and pool headroom for the independent review transactions. See [ADR 0003](adr/0003-payment-capture-last.md).
+
+**Member cancellation** (`POST /api/payments/cancel`, `PaymentService.cancel`): locks the order, returns points, stock and coupon (or releases the reservations of an unpaid order), marks it `CANCELLED`, and calls `PaymentGateway.cancel` last, only when it was `PAID`. Repeating the request returns the same result. An order under review returns 409 `ORDER_UNDER_REVIEW`. If the provider declines, everything rolls back and the response is 502 `PAYMENT_CANCEL_REJECTED`; if its answer is unknown, the response is 503 `PAYMENT_CANCEL_UNKNOWN` and the order is held with a `NEEDS_REVIEW` case. A refund whose local commit then fails also opens a review case.
 
 **Webhook** (`POST /api/payments/webhook`, `payment/internal/web/PaymentController.java`): body capped at 16,384 bytes and rate-limited per IP. `X-PG-Signature` is a hex HMAC-SHA256 over `X-PG-Timestamp` + `.` + raw body; timestamps more than 5 minutes off are rejected (`payment/internal/domain/WebhookSignature.java`). Event ids deduplicate retries; the same id with a different body hash returns 409. Amount/key mismatches and contradictory transitions (for example `FAILED` after `PAID`) are stored as `NEEDS_REVIEW`, acknowledged with 200, logged at WARN, and counted by `lunepick.payment.webhook.needs_review` after commit.
 

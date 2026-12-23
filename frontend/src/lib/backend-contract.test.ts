@@ -382,7 +382,11 @@ describe('fields consumed by cart, checkout, and account pages', () => {
     expect(new Date(order.createdAt).toISOString()).toBe('2026-10-28T00:00:00.000Z')
     contract = serve('order-detail')
     const detail = await apiGet<OrderDetail>(pathOf(contract))
-    expect(detail).toMatchObject(order)
+    const { firstItemName, itemCount, thumbnailUrl, ...summary } = order
+    expect(detail).toMatchObject(summary)
+    expect(itemCount).toBe(detail.items.length)
+    expect(firstItemName).toBe(detail.items[0].productName)
+    expect(thumbnailUrl).toBe(detail.items[0].thumbnailUrl)
     expect(detail.discountAmount).toBe(5040)
     expect(detail.pointUsedAmount).toBe(1000)
     expect(detail.deliveryFee).toBe(0)
@@ -392,6 +396,7 @@ describe('fields consumed by cart, checkout, and account pages', () => {
     expect(detail.items).toEqual([{
       id: expect.any(Number), productName: '카밍 시카 진정 크림 70ml', optionName: '기본',
       unitPrice: 25200, quantity: 2, totalAmount: 50400,
+      productId: 3, productOptionId: 4, thumbnailUrl: '/images/products/dermaharang-calming-cica-cream-70ml.png',
     }])
     expect(detail.delivery).toEqual({
       recipientName: '계약 테스트', phone: '010-0000-0000', zipcode: '04500',

@@ -14,6 +14,9 @@ public interface CouponApi {
 
     void release(long memberId, long memberCouponId, long orderId);
 
+    /** Makes a coupon redeemed by this order usable again; its original expiry still applies. */
+    void restore(long memberId, long memberCouponId, long orderId);
+
     long usableCount(long memberId);
 
     record Discount(BigDecimal amount, boolean freeShipping) {}

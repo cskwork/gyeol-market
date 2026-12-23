@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { ProductOptionSummary } from '@/lib/types'
+import { formatKrw } from '@/lib/format'
 import styles from './QuantityOptionSelector.module.css'
 
 export interface SelectedOption {
@@ -14,10 +15,6 @@ interface QuantityOptionSelectorProps {
   /** Product sale price; each option's price is added on top of it. */
   unitPrice: number
   onChange: (selected: SelectedOption[]) => void
-}
-
-function formatKrw(amount: number): string {
-  return amount.toLocaleString('ko-KR') + '원'
 }
 
 export default function QuantityOptionSelector({ options, unitPrice, onChange }: QuantityOptionSelectorProps) {

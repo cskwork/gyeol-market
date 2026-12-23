@@ -1,19 +1,17 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchCart, updateCartItemQty, removeCartItem } from '@/lib/cart'
-import { useRequireAuth } from '@/lib/useRequireAuth'
+import { getAccessToken } from '@/lib/api'
+import { discardRejectedGuestLines, rejectedGuestLines } from '@/lib/guestCart'
+import { FREE_SHIPPING_THRESHOLD, quoteOrder } from '@/lib/pricing'
+import { formatKrw } from '@/lib/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 import type { CartItem } from '@/lib/types'
 import { IS_DEMO } from '@/lib/demo'
 import { DEMO_PRODUCTS } from '@/demo/fixtures'
 import ShoppingSteps from '@/components/ShoppingSteps/ShoppingSteps'
 import styles from './Cart.module.css'
-
-function formatKrw(n: number): string {
-  return n.toLocaleString('ko-KR') + '원'
-}
-
-const SHIPPING_THRESHOLD = 30_000
-const SHIPPING_FEE = 3_000
 
 // Derives a consistent hue from a product name for the thumbnail background
 function nameHue(name: string): number {
@@ -24,15 +22,39 @@ function nameHue(name: string): number {
   return Math.abs(hash) % 360
 }
 
-function ShippingFeeNote({ totalAmount }: { totalAmount: number }) {
-  if (totalAmount >= SHIPPING_THRESHOLD) {
-    return <span className={styles.shippingFree}>무료배송</span>
+/** Why a line cannot be ordered as it is, or null when it can. */
+function lineProblem(item: CartItem): string | null {
+  if (!item.onSale || item.availableQuantity === 0) return '지금은 살 수 없는 상품입니다.'
+  if (item.availableQuantity !== null && item.quantity > item.availableQuantity) {
+    return `남은 수량이 ${item.availableQuantity}개입니다. 수량을 줄여주세요.`
   }
-  const remaining = SHIPPING_THRESHOLD - totalAmount
+  return null
+}
+
+function FreeShippingProgress({ productAmount }: { productAmount: number }) {
+  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - productAmount)
   return (
-    <span className={styles.shippingNote}>
-      {formatKrw(remaining)} 더 구매 시 무료배송
-    </span>
+    <div className={styles.shippingProgress}>
+      <p>
+        {remaining === 0
+          ? '무료배송으로 받을 수 있습니다.'
+          : <><strong>{formatKrw(remaining)}</strong> 더 담으면 무료배송입니다.</>}
+      </p>
+      <progress value={Math.min(productAmount, FREE_SHIPPING_THRESHOLD)} max={FREE_SHIPPING_THRESHOLD} aria-label="무료배송까지 담은 금액" />
+    </div>
+  )
+}
+
+function RejectedNotice() {
+  const [names, setNames] = useState(() => rejectedGuestLines().map((line) => line.productName))
+  if (names.length === 0) return null
+  return (
+    <div className={styles.rejected} role="status">
+      <p>
+        로그인하기 전에 담은 상품 중 지금은 살 수 없어 옮기지 못한 상품이 있습니다: {names.join(', ')}
+      </p>
+      <button type="button" onClick={() => { discardRejectedGuestLines(); setNames([]) }}>확인</button>
+    </div>
   )
 }
 
@@ -45,6 +67,7 @@ interface CartItemRowProps {
 
 function CartItemRow({ item, onUpdateQty, onRemove, isUpdating }: CartItemRowProps) {
   const maxQty = item.availableQuantity ?? 99
+  const problem = lineProblem(item)
   const hue = nameHue(item.productName)
   const initial = item.productName.charAt(0)
   // Newer cart responses carry productId/thumbnailUrl; older demo state falls back to the seed.
@@ -71,7 +94,8 @@ function CartItemRow({ item, onUpdateQty, onRemove, isUpdating }: CartItemRowPro
         {item.optionName && (
           <p className={styles.itemOption}>{item.optionName}</p>
         )}
-        <p className={styles.itemPrice}>{formatKrw(item.salePrice)}</p>
+        {item.salePrice > 0 && <p className={styles.itemPrice}>{formatKrw(item.salePrice)}</p>}
+        {problem && <p className={styles.itemProblem}>{problem}</p>}
       </div>
 
       <div className={styles.itemControls}>
@@ -133,8 +157,8 @@ function CartItemRow({ item, onUpdateQty, onRemove, isUpdating }: CartItemRowPro
 }
 
 export default function Cart() {
-  useRequireAuth()
-
+  usePageTitle('장바구니')
+  const isGuest = !getAccessToken()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -145,7 +169,7 @@ export default function Cart() {
 
   const updateMutation = useMutation({
     mutationFn: ({ cartItemId, quantity }: { cartItemId: number; quantity: number }) =>
-      updateCartItemQty(cartItemId, { quantity }),
+      updateCartItemQty(cartItemId, quantity),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] })
     },
@@ -169,12 +193,14 @@ export default function Cart() {
     removeMutation.mutate(cartItemId)
   }
 
-  const shippingFee =
-    cart && cart.totalAmount > 0 && cart.totalAmount < SHIPPING_THRESHOLD
-      ? SHIPPING_FEE
-      : 0
+  const quote = quoteOrder({ productAmount: cart?.totalAmount ?? 0 })
+  const blocked = cart?.items.some((item) => lineProblem(item) !== null) ?? false
 
-  const orderTotal = cart ? cart.totalAmount + shippingFee : 0
+  // A visitor signs in first; login returns to the checkout with the same items.
+  const handleCheckout = () => {
+    if (isGuest) navigate('/login', { state: { from: '/checkout' } })
+    else navigate('/checkout')
+  }
 
   if (isLoading) {
     return (
@@ -208,8 +234,9 @@ export default function Cart() {
           <ShoppingSteps current={1} />
           <h1 className={styles.heading}>장바구니</h1>
         </div>
+        {!isGuest && <RejectedNotice />}
         {(updateMutation.isError || removeMutation.isError) && (
-          <p className={styles.errorMsg} role="alert">상품을 변경하지 못했습니다. 수량이나 삭제 버튼을 다시 눌러주세요.</p>
+          <p className={styles.errorMsg} role="alert">장바구니를 변경하지 못했습니다. 다시 시도해주세요.</p>
         )}
 
         {isEmpty ? (
@@ -229,10 +256,11 @@ export default function Cart() {
               </svg>
             </div>
             <p className={styles.emptyTitle}>장바구니가 비어있어요</p>
-            <p className={styles.emptyText}>원하는 상품을 담아보세요.</p>
-            <Link to="/" className={styles.emptyLink}>
-              쇼핑 계속하기
-            </Link>
+            <p className={styles.emptyText}>
+              {isGuest ? '로그인하면 전에 담아둔 상품을 볼 수 있습니다.' : '원하는 상품을 담아보세요.'}
+            </p>
+            <Link to="/search" className={styles.emptyLink}>상품 둘러보기</Link>
+            {isGuest && <Link to="/login" state={{ from: '/cart' }} className={styles.continueLink}>로그인</Link>}
           </div>
         ) : (
           <div className={styles.layout}>
@@ -263,32 +291,38 @@ export default function Cart() {
                 <div className={styles.summaryRow}>
                   <dt>배송비</dt>
                   <dd>
-                    {shippingFee === 0 ? (
+                    {quote.shipping === 0 ? (
                       <span className={styles.freeLabel}>무료</span>
                     ) : (
-                      formatKrw(shippingFee)
+                      formatKrw(quote.shipping)
                     )}
                   </dd>
                 </div>
               </dl>
 
-              <div className={styles.shippingNote}>
-                <ShippingFeeNote totalAmount={cart.totalAmount} />
-              </div>
+              <FreeShippingProgress productAmount={cart.totalAmount} />
 
               <div className={styles.totalRow}>
                 <span className={styles.totalLabel}>합계</span>
-                <strong className={styles.totalAmount}>{formatKrw(orderTotal)}</strong>
+                <strong className={styles.totalAmount}>{formatKrw(quote.total)}</strong>
               </div>
 
               <button
                 type="button"
                 className={styles.checkoutBtn}
-                disabled={isMutating || isFetching}
-                onClick={() => navigate('/checkout')}
+                disabled={isMutating || isFetching || blocked}
+                aria-describedby={blocked || isGuest ? 'checkout-note' : undefined}
+                onClick={handleCheckout}
               >
-                주문하기 ({cart.totalItemCount}개)
+                {isGuest ? '로그인하고 주문하기' : `주문하기 (${cart.totalItemCount}개)`}
               </button>
+              {(blocked || isGuest) && (
+                <p id="checkout-note" className={styles.checkoutNote}>
+                  {blocked
+                    ? '살 수 없는 상품을 삭제하거나 수량을 줄이면 주문할 수 있습니다.'
+                    : '담은 상품은 로그인한 뒤에도 그대로 남아 있습니다.'}
+                </p>
+              )}
               <Link to="/search" className={styles.continueLink}>상품 더 담기</Link>
             </aside>
           </div>
