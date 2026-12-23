@@ -1,23 +1,13 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiPost, setAccessToken, setRefreshToken, ApiError } from '@/lib/api'
-import { mergeAnonymousCart } from '@/lib/cart'
+import { guestItemCount } from '@/lib/guestCart'
+import { usePageTitle } from '@/lib/usePageTitle'
 import type { LoginRequest, LoginResponse } from '@/lib/types'
 import { IS_DEMO } from '@/lib/demo'
 import { DEMO_ACCOUNT } from '@/demo/fixtures'
 import styles from './auth.module.css'
-
-/** Key used by the anonymous cart session on this device. */
-const ANON_SESSION_KEY = 'olive.sessionId'
-
-function getOrCreateSessionId(): string {
-  let id = localStorage.getItem(ANON_SESSION_KEY)
-  if (!id) {
-    id = crypto.randomUUID()
-    localStorage.setItem(ANON_SESSION_KEY, id)
-  }
-  return id
-}
 
 interface FormErrors {
   email?: string
@@ -33,7 +23,9 @@ function validate(email: string, password: string): FormErrors {
 }
 
 export default function Login() {
+  usePageTitle('로그인')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const location = useLocation()
   // Pages that bounce anonymous users here pass { from }; send them back after login.
   const navState = location.state as { from?: string; signedUp?: boolean; email?: string } | null
@@ -46,6 +38,7 @@ export default function Login() {
   const [errors, setErrors] = useState<FormErrors>({})
   const [globalError, setGlobalError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [waitingItems] = useState(guestItemCount)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -67,13 +60,8 @@ export default function Login() {
       setAccessToken(res.accessToken)
       setRefreshToken(res.refreshToken)
 
-      // Merge any anonymous cart items into the member cart. Fire-and-forget:
-      // a merge failure should not block the user from navigating home.
-      const sessionId = getOrCreateSessionId()
-      mergeAnonymousCart(sessionId).catch(() => {
-        // Merge failure is non-fatal — the user still logged in successfully.
-      })
-
+      // The next cart read moves the visitor's cart into the member cart.
+      queryClient.removeQueries({ queryKey: ['cart'] })
       navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
@@ -95,6 +83,12 @@ export default function Login() {
         </Link>
 
         <h1 className={styles.title}>로그인</h1>
+
+        {waitingItems > 0 && (
+          <p className={styles.cartHint}>
+            담아둔 상품 <strong>{waitingItems}개</strong>는 로그인하면 내 장바구니로 옮겨집니다.
+          </p>
+        )}
 
         {IS_DEMO && !signedUpEmail && (
           <p className={styles.demoHint}>
@@ -162,7 +156,7 @@ export default function Login() {
 
         <p className={styles.footer}>
           아직 회원이 아니신가요?{' '}
-          <Link to="/signup" className={styles.footerLink}>회원가입</Link>
+          <Link to="/signup" state={{ from }} className={styles.footerLink}>회원가입</Link>
         </p>
       </div>
     </div>

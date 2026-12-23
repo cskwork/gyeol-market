@@ -8,7 +8,8 @@ Catalog reference values follow `frontend/src/demo/fixtures.ts` and `src/main/re
 
 Cart lines also include the catalog `productId` and nullable `thumbnailUrl`; product links use
 `/products/{productId}`. The account summary includes the authenticated member's `name`.
-These additive fields let live and demo storefronts display the same images, links and greeting.
+Order items include nullable `productId`, `productOptionId` and `thumbnailUrl`; order list rows include
+`firstItemName`, `itemCount` and `thumbnailUrl`. These additive fields let live and demo storefronts display the same images, links and greeting.
 
 Authentication tokens, passwords, email addresses, review text, and trace IDs are test examples. The access token has JWT syntax but an invalid signature. Generated member IDs, tokens, and trace IDs must be compared by type rather than literal value in live response assertions. Error messages and codes follow the backend error handlers; validation message text can depend on the validation provider's locale.
 
@@ -21,5 +22,7 @@ Commerce fixtures cover cart, addresses, coupons, account summary, wishlist, ord
 Order creation requires an `Idempotency-Key` header. Parser tests use an explicit synthetic key through `apiPostWithHeaders` for order creation and payment confirmation, matching the storefront client, except `error-idempotency-required.json`, which deliberately omits it. Backend tests generate their own isolated keys and must reuse one key with changed request content to exercise `error-idempotency-conflict.json`. Insufficient-stock tests must first configure finite stock below the requested quantity; the catalog seed normally has nullable inventory. Webhook integration tests calculate the `X-PG-Signature` header for the Unix-seconds `X-PG-Timestamp`, a period, and the exact request bytes using their test-only HMAC-SHA256 secret; the fixtures contain no signing secret or usable signature. `webhook-ack.json` acknowledges first processing; a replay returns the same event ID with `processed: false`.
 
 `error-rate-limited.json` adds optional `expectedHeaders` to describe the `Retry-After` response header. Its example value is `1`; a live limiter's remaining wait is dynamic, so integration checks validate a positive integer rather than that literal value. Response bodies retain the standard envelope.
+
+`payment-cancel.json` cancels a paid order and returns its state; repeating the request returns the same body.
 
 `error-invalid-order-state.json` represents a 409 `INVALID_ORDER_STATE` when confirming an expired checkout. Backend integration tests expire a real order before asserting the fixture. The frontend parser propagates the error without authentication refresh or payment retry; the demo has no expiry scheduler and its distinct successful behavior is pinned explicitly.

@@ -185,6 +185,45 @@ describe('demo mock API', () => {
     expect((await call('POST', '/orders', body, { ...auth, 'Idempotency-Key': 'used-shipping' })).status).toBe(400)
   })
 
+  it('cancels a paid order once, returns its points and coupon, and refuses to pay it again', async () => {
+    const auth = await login()
+    const addr = await call('POST', '/me/addresses', { recipientName: '샘플 회원', phone: '010-0000-0000', zipcode: '04524', addressMain: '샘플 주소', isDefault: true }, auth)
+    const coupons = await call('GET', '/me/coupons', undefined, auth)
+    const body = { items: [{ productOptionId: 4, quantity: 2 }], deliveryAddressId: addr.env.data.id, couponId: coupons.env.data[0].id, usePointAmount: 700 }
+    const { orderNo, paymentKey, amount } = (await call('POST', '/orders', body, { ...auth, 'Idempotency-Key': 'cancel' })).env.data
+    const payment = { orderNo, paymentKey: String(paymentKey), amount }
+    await call('POST', '/payments/confirm', payment, auth)
+    expect((await call('GET', '/me/summary', undefined, auth)).env.data).toMatchObject({ pointBalance: 4300, usableCouponCount: 2 })
+
+    for (let i = 0; i < 2; i++) {
+      expect((await call('POST', '/payments/cancel', { orderNo }, auth)).env.data.status).toBe('CANCELLED')
+    }
+    expect((await call('GET', '/me/summary', undefined, auth)).env.data).toMatchObject({ pointBalance: 5000, usableCouponCount: 3 })
+    expect((await call('POST', '/payments/confirm', payment, auth)).env.error?.code).toBe('INVALID_ORDER_STATE')
+    expect((await call('GET', '/orders?status=CANCELLED', undefined, auth)).env.data).toHaveLength(1)
+
+    const stranger = await call('POST', '/auth/login', { email: 'other@example.com', password: 'other1234' })
+    const denied = await call('POST', '/payments/cancel', { orderNo }, { Authorization: `Bearer ${stranger.env.data.accessToken}` })
+    expect(denied.status).toBe(404)
+  })
+
+  it('shows product links and images for orders saved before option ids were stored', async () => {
+    const auth = await login()
+    const state = JSON.parse(localStorage.getItem('demo.state.v1')!)
+    const item = { id: 9, productName: '키즈 매일 선크림 SPF50+ PA++++', optionName: '100ml', unitPrice: 25000, quantity: 1, totalAmount: 25000 }
+    state.orders = [{
+      id: 8, orderNo: 'OLD-1', memberId: 1, status: 'PAID', totalProductAmount: 25000, discountAmount: 0, pointUsedAmount: 0,
+      deliveryFee: 3000, finalPaymentAmount: 28000, items: [item, { ...item, id: 10, productName: '사라진 상품' }],
+      delivery: { recipientName: '샘플', phone: '010-0000-0000', zipcode: '1', addressMain: 'x', addressDetail: null },
+      createdAt: '2026-11-01T00:00:00.000Z', paymentKey: 7, idempotencyKey: 'old', memberCouponId: null, cartItemIds: [],
+    }]
+    localStorage.setItem('demo.state.v1', JSON.stringify(state))
+    const detail = await call('GET', '/orders/OLD-1', undefined, auth)
+    expect(detail.env.data.items[0]).toMatchObject({ productId: 1, productOptionId: 2, thumbnailUrl: expect.stringMatching(/^\/images/) })
+    expect(detail.env.data.items[1]).toMatchObject({ productId: null, productOptionId: null, thumbnailUrl: null })
+    expect((await call('GET', '/orders', undefined, auth)).env.data[0]).toMatchObject({ firstItemName: item.productName, itemCount: 2 })
+  })
+
   it('rejects invalid quantities and points without creating an order', async () => {
     const auth = await login()
     const addr = await call('POST', '/me/addresses', { recipientName: '샘플 회원', phone: '010-0000-0000', zipcode: '04524', addressMain: '샘플 주소', isDefault: true }, auth)

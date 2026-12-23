@@ -5,6 +5,7 @@ import { searchProducts, autocomplete, popularKeywords } from '@/lib/search'
 import { apiGetPage } from '@/lib/api'
 import type { SearchSortOption, ProductListItem, PageMeta } from '@/lib/types'
 import ProductCard from '@/components/ProductCard/ProductCard'
+import { usePageTitle } from '@/lib/usePageTitle'
 import styles from './Search.module.css'
 
 const SEARCH_SORT_OPTIONS: { value: SearchSortOption; label: string }[] = [
@@ -36,6 +37,7 @@ export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const urlKeyword = searchParams.get('keyword') ?? ''
+  usePageTitle(urlKeyword ? `${urlKeyword} 검색 결과` : '전체 상품')
   const [inputValue, setInputValue] = useState(urlKeyword)
   const sortParam = searchParams.get('sort')
   const sort: SearchSortOption = SEARCH_SORT_OPTIONS.some((option) => option.value === sortParam)

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { apiPost, ApiError } from '@/lib/api'
 import type { SignupRequest, SignupResponse } from '@/lib/types'
+import { usePageTitle } from '@/lib/usePageTitle'
 import styles from './auth.module.css'
 
 interface FormErrors {
@@ -30,7 +31,10 @@ function validate(fields: {
 }
 
 export default function Signup() {
+  usePageTitle('회원가입')
   const navigate = useNavigate()
+  // Where the visitor was heading before signing in; login sends them there.
+  const from = (useLocation().state as { from?: string } | null)?.from
   const [form, setForm] = useState({ email: '', password: '', name: '', phone: '' })
   const [errors, setErrors] = useState<FormErrors>({})
   const [globalError, setGlobalError] = useState<string | null>(null)
@@ -59,7 +63,7 @@ export default function Signup() {
         ...(form.phone ? { phone: form.phone } : {}),
       }
       await apiPost<SignupResponse>('/auth/signup', body)
-      navigate('/login', { state: { signedUp: true, email: form.email } })
+      navigate('/login', { state: { signedUp: true, email: form.email, from } })
     } catch (err) {
       if (err instanceof ApiError) {
         setGlobalError(err.message)
@@ -174,7 +178,7 @@ export default function Signup() {
 
         <p className={styles.footer}>
           이미 회원이신가요?{' '}
-          <Link to="/login" className={styles.footerLink}>로그인</Link>
+          <Link to="/login" state={{ from }} className={styles.footerLink}>로그인</Link>
         </p>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getAccessToken, clearTokens, apiPost } from '@/lib/api'
 import { useCategoryTree, pouchStyle, type CategoryNode } from '@/lib/categories'
-import { fetchCart } from '@/lib/cart'
+import { fetchCartCount } from '@/lib/cart'
 import styles from './Header.module.css'
 
 interface NavCategory {
@@ -36,15 +36,12 @@ export default function Header() {
   const queryClient = useQueryClient()
   const { data: categoryTree } = useCategoryTree()
 
-  const { data: cartData } = useQuery({
+  const { data: cartCount = 0 } = useQuery({
     queryKey: ['cart', 'badge'],
-    queryFn: ({ signal }) => fetchCart(signal),
-    enabled: isLoggedIn,
+    queryFn: ({ signal }) => fetchCartCount(signal),
     staleTime: 60 * 1000,
     retry: false,
   })
-
-  const cartCount = isLoggedIn ? (cartData?.totalItemCount ?? 0) : 0
 
   const categories = toNavCategories(categoryTree?.categories ?? [])
 

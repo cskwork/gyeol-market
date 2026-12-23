@@ -6,8 +6,8 @@ A health & beauty storefront with a Spring Boot modular-monolith backend: catalo
 
 ## Background
 
-- **Storefront** (`frontend/`, React 18 + Vite + TanStack Query): the original repository was lost, so the storefront was recovered from its 2026-10-10 Vercel deployment and imported unchanged (first commit, `c67b833`).
-- **Backend** (`src/`, Java 21, Spring Boot 4.1.2, Spring Modulith 2.1.2, PostgreSQL): rebuilt from scratch to serve exactly the API the recovered storefront calls. All 30 storefront operations are implemented, plus a payment-provider webhook. Shared JSON fixtures in [`contract/`](contract/README.md) pin the wire format on both sides.
+- **Storefront** (`frontend/`, React 18 + Vite + TanStack Query): the original repository was lost, so the storefront was recovered from its 2026-10-10 Vercel deployment and imported unchanged (first commit, `c67b833`). It has since gained a cart for visitors who are not signed in, order cancellation and reordering.
+- **Backend** (`src/`, Java 21, Spring Boot 4.1.2, Spring Modulith 2.1.2, PostgreSQL): rebuilt from scratch to serve exactly the API the recovered storefront calls. All 30 recovered operations are implemented, plus order cancellation and a payment-provider webhook. Shared JSON fixtures in [`contract/`](contract/README.md) pin the wire format on both sides.
 - **Demo:** the public site runs the storefront's in-browser mock API (`npm run build:demo`). The backend is not hosted anywhere.
 
 ## Architecture
@@ -32,7 +32,7 @@ flowchart LR
         REG[("event publication registry<br/>(transactional outbox)")]
         GW{{"PaymentGateway port"}}
     end
-    DB[("PostgreSQL<br/>Flyway V1-V18")]
+    DB[("PostgreSQL<br/>Flyway V1-V19")]
     PSP["Payment provider"]
 
     UI -->|"/api, /images"| WEB
@@ -90,20 +90,20 @@ cd frontend && npm ci && npm run dev:demo      # or: npm run build:demo
 
 ## Testing
 
-Results of one full run on **2026-10-28** (uncommitted working tree on `feat/backend-foundation`):
+Results of one full run on **2026-12-23**, except the end-to-end smoke, which last ran on 2026-10-28, before order cancellation was added:
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend, all layers | `./mvnw -B clean verify` | **366 tests, 0 failures, 0 errors, 0 skipped**, BUILD SUCCESS |
-| &nbsp;&nbsp;integration (embedded PostgreSQL) | | 127 |
-| &nbsp;&nbsp;application services | | 106 |
+| Backend, all layers | `./mvnw -B clean verify` | **378 tests, 0 failures, 0 errors, 0 skipped**, BUILD SUCCESS |
+| &nbsp;&nbsp;integration (embedded PostgreSQL) | | 131 |
+| &nbsp;&nbsp;application services | | 113 |
 | &nbsp;&nbsp;domain | | 49 |
-| &nbsp;&nbsp;web | | 45 |
+| &nbsp;&nbsp;web | | 46 |
 | &nbsp;&nbsp;configuration, security, persistence and other | | 37 |
 | &nbsp;&nbsp;architecture (Modulith boundaries) | | 2 |
-| Line coverage (JaCoCo, gated packages) | part of `verify` | **98.5%** (1,916 / 1,945 lines); build gate is 80% |
+| Line coverage (JaCoCo, gated packages) | part of `verify` | **98.5%** (2,031 / 2,061 lines); build gate is 80% |
 | Formatting | part of `verify` (Spotless, google-java-format AOSP) | pass |
-| Frontend unit and contract tests | `cd frontend && npm test` | **160 passed, 0 failed, 0 skipped** (7 files) |
+| Frontend unit and contract tests | `cd frontend && npm test` | **182 passed, 0 failed, 0 skipped** (10 files) |
 | Frontend typecheck and builds | `npm run typecheck`, `npm run build`, `npm run build:demo` | pass |
 | Dependency audit | `npm audit` | 0 vulnerabilities |
 | End-to-end smoke | `scripts/smoke_checkout.py` (local PostgreSQL, packaged jar, Vite proxy) | pass: 30/30 storefront routes, payment 422/200, expiry release, 409 after expiry, signed webhook review, 429 with `Retry-After` |
@@ -114,12 +114,12 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `./mvnw -B veri
 
 ## Limitations
 
-- **Payments are faked.** Only `FakePaymentGateway` exists (local/test profiles). A real adapter must provide idempotent confirm/cancel, bounded timeouts and provider reconciliation. Paid refunds are not implemented.
+- **Payments are faked.** Only `FakePaymentGateway` exists (local/test profiles). A real adapter must provide idempotent confirm/cancel, bounded timeouts and provider reconciliation. Cancelling a paid order refunds it in full through the same port; partial cancellation and returns are not implemented.
 - **Backend is not hosted.** The live demo exercises the storefront and its mock API only; the mock allows looser numeric input, has unlimited seed inventory, no distributed rate limiter and no webhook.
 - **Single region, single database.** Rate limits, locks and the outbox all rely on one PostgreSQL instance.
 - **Payment confirmation holds a DB connection and the order row lock during the provider call.** Pool sizing and provider timeouts must account for that; a two-phase pending-capture design is the documented alternative.
 - **`NEEDS_REVIEW` cases need an operator.** There is no admin UI; held orders stay reserved until someone reconciles and releases them.
-- **The storefront has no guest cart**, so `/api/cart/merge` always merges zero items.
+- **The guest cart lives in one browser** (`localStorage`). At sign-in the storefront moves it with `POST /api/cart/items`; the recovered `/api/cart/merge` endpoint stays for compatibility and always merges zero items.
 
 More operational detail: [docs/backend-notes.md](docs/backend-notes.md). Module diagrams: [docs/modules](docs/modules/all-docs.adoc).
 

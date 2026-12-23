@@ -12,7 +12,7 @@ export function useRequireAuth(): void {
 
   useEffect(() => {
     if (!getAccessToken()) {
-      navigate('/login', { state: { from: location.pathname }, replace: true })
+      navigate('/login', { state: { from: location.pathname + location.search }, replace: true })
     }
-  }, [navigate, location.pathname])
+  }, [navigate, location.pathname, location.search])
 }

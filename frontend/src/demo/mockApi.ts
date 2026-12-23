@@ -38,12 +38,12 @@ interface DemoAddress {
   isDefault: boolean
 }
 interface DemoMemberCoupon { id: number; couponId: number; status: 'ISSUED' | 'USED'; issuedAt: string; expiresAt: string }
-interface DemoOrderItem { id: number; productName: string; optionName: string; unitPrice: number; quantity: number; totalAmount: number }
+interface DemoOrderItem { id: number; productName: string; optionName: string; unitPrice: number; quantity: number; totalAmount: number; optionId?: number }
 interface DemoOrder {
   id: number
   orderNo: string
   memberId: number
-  status: 'PAYMENT_PENDING' | 'PAID'
+  status: 'PAYMENT_PENDING' | 'PAID' | 'CANCELLED'
   totalProductAmount: number
   discountAmount: number
   pointUsedAmount: number
@@ -265,6 +265,40 @@ function couponDiscount(couponId: number, subtotal: number): number {
   return 0 // Shipping coupons waive the delivery fee below, rather than product price.
 }
 
+/** Orders saved before optionId existed are matched by their product and option names. */
+function orderedOption(item: DemoOrderItem) {
+  if (item.optionId !== undefined) return findOption(item.optionId)
+  const product = DEMO_PRODUCTS.find((p) => p.name === item.productName)
+  const option = product?.options.find((o) => o.name === item.optionName)
+  return product && option ? { product, option } : null
+}
+
+function orderItemView(stored: DemoOrderItem) {
+  const { optionId: _stored, ...item } = stored
+  const found = orderedOption(stored)
+  return {
+    ...item,
+    productId: found?.product.id ?? null,
+    productOptionId: found?.option.id ?? null,
+    thumbnailUrl: found?.product.images[0] ?? null,
+  }
+}
+
+function orderListView(o: DemoOrder) {
+  const first = orderItemView(o.items[0])
+  return {
+    id: o.id,
+    orderNo: o.orderNo,
+    status: o.status,
+    totalProductAmount: o.totalProductAmount,
+    finalPaymentAmount: o.finalPaymentAmount,
+    createdAt: o.createdAt,
+    firstItemName: first.productName,
+    itemCount: o.items.length,
+    thumbnailUrl: first.thumbnailUrl,
+  }
+}
+
 function orderDetailView(o: DemoOrder) {
   return {
     id: o.id,
@@ -275,7 +309,7 @@ function orderDetailView(o: DemoOrder) {
     pointUsedAmount: o.pointUsedAmount,
     deliveryFee: o.deliveryFee,
     finalPaymentAmount: o.finalPaymentAmount,
-    items: o.items,
+    items: o.items.map(orderItemView),
     delivery: o.delivery,
     createdAt: o.createdAt,
   }
@@ -300,7 +334,7 @@ function createOrder(s: DemoState, m: DemoMember, body: Record<string, unknown>,
     const found = findOption(ri.productOptionId)
     if (!found) throw new HttpError(404, 'PRODUCT_NOT_FOUND', '상품을 찾을 수 없습니다.')
     const unit = found.product.salePrice + found.option.price
-    return { id: nextId(s), productName: found.product.name, optionName: found.option.name, unitPrice: unit, quantity: ri.quantity, totalAmount: unit * ri.quantity }
+    return { id: nextId(s), productName: found.product.name, optionName: found.option.name, unitPrice: unit, quantity: ri.quantity, totalAmount: unit * ri.quantity, optionId: found.option.id }
   })
   const subtotal = items.reduce((n, i) => n + i.totalAmount, 0)
 
@@ -364,6 +398,7 @@ function confirmPayment(s: DemoState, m: DemoMember, body: Record<string, unknow
   if (String(o.paymentKey) !== String(body.paymentKey) || Number(body.amount) !== o.finalPaymentAmount) {
     throw new HttpError(422, 'PAYMENT_AMOUNT_MISMATCH', '결제 금액이 주문 금액과 일치하지 않습니다.')
   }
+  if (o.status === 'CANCELLED') throw new HttpError(409, 'INVALID_ORDER_STATE', '주문 상태를 확인해주세요.')
   if (o.status !== 'PAID') {
     o.status = 'PAID'
     m.points -= o.pointUsedAmount
@@ -371,6 +406,18 @@ function confirmPayment(s: DemoState, m: DemoMember, body: Record<string, unknow
     if (mc) mc.status = 'USED'
     s.carts[m.id] = (s.carts[m.id] ?? []).filter((l) => !o.cartItemIds.includes(l.cartItemId))
   }
+  return ok({ orderId: o.id, orderNo: o.orderNo, status: o.status, paymentKey: String(o.paymentKey) })
+}
+
+function cancelOrder(s: DemoState, m: DemoMember, body: Record<string, unknown>): Result {
+  const o = s.orders.find((x) => x.memberId === m.id && x.orderNo === body.orderNo)
+  if (!o) throw new HttpError(404, 'ORDER_NOT_FOUND', '주문을 찾을 수 없습니다.')
+  if (o.status === 'PAID') {
+    m.points += o.pointUsedAmount
+    const coupon = (s.coupons[m.id] ?? []).find((c) => c.id === o.memberCouponId)
+    if (coupon) coupon.status = 'ISSUED'
+  }
+  o.status = 'CANCELLED'
   return ok({ orderId: o.id, orderNo: o.orderNo, status: o.status, paymentKey: String(o.paymentKey) })
 }
 
@@ -561,12 +608,13 @@ function route(s: DemoState, method: string, path: string, q: URLSearchParams, b
 
   if (method === 'POST' && path === '/orders') return createOrder(s, me, body, headers.get('Idempotency-Key'))
   if (method === 'POST' && path === '/payments/confirm') return confirmPayment(s, me, body)
+  if (method === 'POST' && path === '/payments/cancel') return cancelOrder(s, me, body)
   if (method === 'GET' && path === '/orders') {
     const status = q.get('status')
     const list = s.orders
       .filter((o) => o.memberId === me.id && (!status || o.status === status))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((o) => ({ id: o.id, orderNo: o.orderNo, status: o.status, totalProductAmount: o.totalProductAmount, finalPaymentAmount: o.finalPaymentAmount, createdAt: o.createdAt }))
+      .map(orderListView)
     return page(list, q, 10)
   }
   if (method === 'GET' && seg[0] === 'orders' && seg.length === 2) {

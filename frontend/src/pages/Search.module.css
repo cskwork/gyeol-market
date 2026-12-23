@@ -167,23 +167,24 @@
 
 .popularList {
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 .popularChip {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  width: 100%;
-  padding: var(--space-3) 0;
-  min-height: 44px;
-  border-bottom: 1px solid var(--grey-100);
-  text-align: left;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  min-height: var(--touch-target);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-pill);
+  background: var(--white);
   transition: color var(--dur-fast) var(--ease-out);
 }
 
 .popularChip:hover {
+  border-color: var(--action);
   color: var(--action-strong);
 }
 
@@ -207,15 +208,6 @@
   color: var(--grey-500);
   font-size: 0.875rem;
   padding: var(--space-5) 0;
-}
-
-/* Grid layout for two-column popular on wider screens */
-@media (min-width: 640px) {
-  .popularList {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0 var(--space-8);
-  }
 }
 
 /* ── Results section ─────────────────────────────────────────────────────── */

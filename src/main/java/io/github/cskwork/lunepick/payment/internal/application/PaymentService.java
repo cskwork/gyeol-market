@@ -48,14 +48,15 @@ public class PaymentService {
             if (existing.memberId() != memberId
                     || !existing.orderNo().equals(orderNo)
                     || existing.amount().compareTo(amount) != 0) throw mismatch();
+            // Replaying a refunded payment as "PAID" would tell the shopper the order went through.
+            if ("CANCELLED".equals(existing.status())) throw invalidState();
             return new Confirmation(
                     existing.orderId(),
                     existing.orderNo(),
                     existing.status(),
                     existing.paymentKey());
         }
-        if (!"PAYMENT_PENDING".equals(target.status()))
-            throw new ApiException(409, "INVALID_ORDER_STATE", "주문 상태를 확인해주세요.");
+        if (!"PAYMENT_PENDING".equals(target.status())) throw invalidState();
         var result = orders.confirm(memberId, orderNo, paymentKey, amount);
         store.complete(result, clock.instant());
         var confirmation =
@@ -108,6 +109,60 @@ public class PaymentService {
         return confirmation;
     }
 
+    /**
+     * Cancels a member's order. Unpaid orders only release reservations; paid orders are refunded
+     * at the provider as the last step before commit, like capture.
+     */
+    public Confirmation cancel(long memberId, String orderNo) {
+        var target = orders.paymentTarget(orderNo);
+        if (target.memberId() != memberId)
+            throw new ApiException(404, "ORDER_NOT_FOUND", "주문을 찾을 수 없습니다.");
+        var result = orders.cancel(memberId, orderNo);
+        if ("PAID".equals(target.status())) {
+            store.cancel(target.paymentKey(), clock.instant());
+            refund(target);
+        }
+        return new Confirmation(
+                result.orderId(), result.orderNo(), result.status(), result.paymentKey());
+    }
+
+    private void refund(OrderApi.PaymentTarget target) {
+        var refunded = new AtomicBoolean();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            if (refunded.get() && status != STATUS_COMMITTED)
+                                review(
+                                        target,
+                                        PaymentCompensation.CompletionOutcome
+                                                .CANCELLATION_NOT_COMMITTED);
+                        }
+                    });
+        }
+        try {
+            gateway.cancel(target.paymentKey(), target.orderNo(), target.amount());
+        } catch (RuntimeException failure) {
+            if (failure instanceof PaymentGateway.Failure known
+                    && known.outcome() == PaymentGateway.Outcome.DECLINED)
+                throw new ApiException(
+                        502, "PAYMENT_CANCEL_REJECTED", "결제사가 취소를 거절했습니다. 주문은 그대로 유지됩니다.");
+            review(target, PaymentCompensation.CompletionOutcome.CANCELLATION_UNKNOWN);
+            var unknown =
+                    new ApiException(
+                            503, "PAYMENT_CANCEL_UNKNOWN", "결제 취소 결과를 확인하고 있습니다. 확인이 끝나면 처리됩니다.");
+            unknown.initCause(failure);
+            throw unknown;
+        }
+        refunded.set(true);
+    }
+
+    private void review(
+            OrderApi.PaymentTarget target, PaymentCompensation.CompletionOutcome outcome) {
+        compensation.reconcileCapture(target, target.paymentKey(), target.amount(), outcome);
+    }
+
     public WebhookAck webhook(WebhookEvent event, String payloadHash) {
         if (!store.reserveWebhook(event, payloadHash, clock.instant())) {
             if (!payloadHash.equals(store.webhookHash(event.eventId())))
@@ -158,6 +213,10 @@ public class PaymentService {
 
     private void validate(OrderApi.PaymentTarget target, String key, BigDecimal amount) {
         if (mismatchReason(target, key, amount) != null) throw mismatch();
+    }
+
+    private ApiException invalidState() {
+        return new ApiException(409, "INVALID_ORDER_STATE", "주문 상태를 확인해주세요.");
     }
 
     private ApiException mismatch() {

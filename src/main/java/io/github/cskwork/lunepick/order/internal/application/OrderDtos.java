@@ -25,7 +25,10 @@ public final class OrderDtos {
             String optionName,
             BigDecimal unitPrice,
             int quantity,
-            BigDecimal totalAmount) {}
+            BigDecimal totalAmount,
+            long productId,
+            long productOptionId,
+            String thumbnailUrl) {}
 
     public record Delivery(
             String recipientName,
@@ -53,7 +56,10 @@ public final class OrderDtos {
             String status,
             BigDecimal totalProductAmount,
             BigDecimal finalPaymentAmount,
-            Instant createdAt) {}
+            Instant createdAt,
+            String firstItemName,
+            int itemCount,
+            String thumbnailUrl) {}
 
     public record Summary(
             BigDecimal pointBalance,

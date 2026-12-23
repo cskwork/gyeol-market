@@ -54,5 +54,12 @@ public class JdbcMemberPointsStore {
                 .update();
     }
 
+    public int refundPoints(long memberId, BigDecimal amount) {
+        return jdbc.sql("UPDATE members SET point_balance = point_balance + :amount WHERE id = :id")
+                .param("id", memberId)
+                .param("amount", amount)
+                .update();
+    }
+
     private record AvailablePoints(BigDecimal amount) {}
 }

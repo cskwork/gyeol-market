@@ -125,10 +125,6 @@ export interface AddToCartResponse {
   quantity: number
 }
 
-export interface UpdateCartQuantityRequest {
-  quantity: number
-}
-
 // --- Addresses (GET/POST/PATCH /api/me/addresses) ------------------------------
 
 export interface AddressResponse {
@@ -195,6 +191,10 @@ export interface OrderItemResponse {
   unitPrice: number
   quantity: number
   totalAmount: number
+  // Added later; older backends omit them.
+  productId?: number | null
+  productOptionId?: number | null
+  thumbnailUrl?: string | null
 }
 
 export interface OrderDetailDelivery {
@@ -285,6 +285,10 @@ export interface MyOrderListItem {
   totalProductAmount: number
   finalPaymentAmount: number
   createdAt: string
+  // Added later; older backends omit them.
+  firstItemName?: string | null
+  itemCount?: number
+  thumbnailUrl?: string | null
 }
 
 // -------------------------------------------------------------------------------

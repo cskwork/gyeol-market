@@ -17,7 +17,7 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target);
-  min-width: var(--touch-target);
+  padding: 0 var(--space-2);
   color: var(--grey-500);
   transition: color var(--dur-fast);
 }
@@ -352,7 +352,23 @@
 }
 
 /* Toast */
+.toastLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--white);
+  font-weight: var(--fw-bold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: var(--touch-target);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-5));
   position: fixed;
   bottom: calc(var(--sticky-bar-height) + var(--space-5));
   left: 50%;
@@ -361,9 +377,8 @@
   background: var(--ink-900);
   color: var(--white);
   font-size: 0.875rem;
-  padding: var(--space-3) var(--space-6);
+  padding: 0 var(--space-6);
   border-radius: var(--radius-pill);
-  white-space: nowrap;
   animation: fadeInUp var(--dur-base) var(--ease-out) both;
 }
 

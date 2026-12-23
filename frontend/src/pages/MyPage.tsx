@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getMySummary } from '@/lib/mypage'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { useRequireAuth } from '@/lib/useRequireAuth'
 import styles from './MyPage.module.css'
 
@@ -87,9 +88,10 @@ function SummarySkeleton() {
 
 export default function MyPage() {
   useRequireAuth()
+  usePageTitle('마이페이지')
 
   const { data: summary, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['mySummary'],
+    queryKey: ['my-summary'],
     queryFn: ({ signal }) => getMySummary(signal),
   })
 

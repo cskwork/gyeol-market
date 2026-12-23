@@ -5,6 +5,7 @@ import { apiGetPage } from '@/lib/api'
 import type { ProductListItem } from '@/lib/types'
 import ProductCard from '@/components/ProductCard/ProductCard'
 import { useCategoryTree, pouchName, pouchStyle, type CategoryNode } from '@/lib/categories'
+import { usePageTitle } from '@/lib/usePageTitle'
 import styles from './Home.module.css'
 
 // ---- Rail section titles ---------------------------------------------------------
@@ -177,6 +178,7 @@ function PouchRack() {
 // ---- Page -----------------------------------------------------------------------
 
 export default function Home() {
+  usePageTitle()
   return (
     <div className={styles.page}>
       <div className={styles.intro}>

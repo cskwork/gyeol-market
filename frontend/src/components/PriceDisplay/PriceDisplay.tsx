@@ -1,13 +1,10 @@
+import { formatKrw } from '@/lib/format'
 import styles from './PriceDisplay.module.css'
 
 interface PriceDisplayProps {
   salePrice: number
   originalPrice: number
   discountRate: number
-}
-
-function formatKrw(amount: number): string {
-  return amount.toLocaleString('ko-KR') + '원'
 }
 
 export default function PriceDisplay({ salePrice, originalPrice, discountRate }: PriceDisplayProps) {

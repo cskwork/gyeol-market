@@ -11,7 +11,10 @@
         "status": "PAID",
         "totalProductAmount": 50400,
         "finalPaymentAmount": 44360,
-        "createdAt": "2026-10-28T00:00:00Z"
+        "createdAt": "2026-10-28T00:00:00Z",
+        "firstItemName": "카밍 시카 진정 크림 70ml",
+        "itemCount": 1,
+        "thumbnailUrl": "/images/products/dermaharang-calming-cica-cream-70ml.png"
       }
     ],
     "meta": {

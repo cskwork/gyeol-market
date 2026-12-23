@@ -180,6 +180,35 @@ class PaymentServiceTest {
         assertThat(gateway.cancellations).isZero();
     }
 
+    @Test
+    void paidOrderIsRefundedOnceAndItsConfirmationCannotBeReplayedAsPaid() {
+        service.confirm(7, "O-1", "key", BigDecimal.TEN);
+        assertThat(service.cancel(7, "O-1").status()).isEqualTo("CANCELLED");
+        assertThat(service.cancel(7, "O-1").status()).isEqualTo("CANCELLED");
+        assertThat(gateway.cancellations).isEqualTo(1);
+        assertThatThrownBy(() -> service.confirm(7, "O-1", "key", BigDecimal.TEN))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVALID_ORDER_STATE"));
+        assertThat(gateway.charges).isEqualTo(1);
+    }
+
+    @Test
+    void unpaidOrderIsCancelledWithoutCallingTheProvider() {
+        assertThat(service.cancel(7, "O-1").status()).isEqualTo("CANCELLED");
+        assertThat(gateway.cancellations).isZero();
+    }
+
+    @Test
+    void anotherMembersOrderCannotBeCancelled() {
+        service.confirm(7, "O-1", "key", BigDecimal.TEN);
+        assertThatThrownBy(() -> service.cancel(8, "O-1"))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.status()).isEqualTo(404));
+        assertThat(orders.state).isEqualTo("PAID");
+        assertThat(gateway.cancellations).isZero();
+    }
+
     private PaymentService.WebhookEvent event(String state) {
         return new PaymentService.WebhookEvent("evt", "O-1", "key", BigDecimal.TEN, state);
     }
@@ -199,6 +228,11 @@ class PaymentServiceTest {
             state = "PAID";
             settlements++;
             return new PaymentResult(1, no, member, state, key);
+        }
+
+        public PaymentResult cancel(long member, String no) {
+            state = "CANCELLED";
+            return new PaymentResult(1, no, member, state, "key");
         }
 
         public PaymentResult fail(String no, String key, BigDecimal amount, String failure) {
@@ -247,6 +281,10 @@ class PaymentServiceTest {
             payment =
                     new Confirmation(
                             1, "O-1", 7, result.paymentKey(), BigDecimal.TEN, result.status());
+        }
+
+        public void cancel(String key, Instant now) {
+            payment = new Confirmation(1, "O-1", 7, key, BigDecimal.TEN, "CANCELLED");
         }
 
         public boolean reserveWebhook(

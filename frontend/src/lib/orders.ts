@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { apiGet, apiGetPage, apiPost, apiPostWithHeaders } from './api'
 import type {
   AddressResponse,
@@ -43,9 +44,21 @@ export function confirmPayment(
   })
 }
 
+/** POST /api/payments/cancel — cancels an unpaid or paid order; repeating it is safe. */
+export function cancelOrder(orderNo: string): Promise<ConfirmPaymentResponse> {
+  return apiPost<ConfirmPaymentResponse>('/payments/cancel', { orderNo })
+}
+
+/** Reloads everything an order or a cancellation changes: cart, points, coupons, history. */
+export function refreshAfterOrderChange(queryClient: QueryClient): void {
+  for (const key of ['cart', 'my-summary', 'my-coupons', 'myOrders', 'order']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}
+
 /** GET /api/orders/:orderNo — order detail. */
 export function fetchOrderDetail(orderNo: string, signal?: AbortSignal): Promise<OrderDetail> {
-  return apiGet<OrderDetail>(`/orders/${orderNo}`, signal)
+  return apiGet<OrderDetail>(`/orders/${encodeURIComponent(orderNo)}`, signal)
 }
 
 /** GET /api/orders?status=&page=&size= — paginated order list for the current member. */

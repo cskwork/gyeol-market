@@ -63,6 +63,15 @@ public class JdbcPaymentStore implements PaymentStore {
     }
 
     @Override
+    public void cancel(String paymentKey, Instant now) {
+        jdbc.sql(
+                        "UPDATE payment_confirmations SET status = 'CANCELLED', cancelled_at = ? WHERE"
+                                + " payment_key = ?")
+                .params(Timestamp.from(now), paymentKey)
+                .update();
+    }
+
+    @Override
     public boolean reserveWebhook(WebhookEvent event, String hash, Instant now) {
         return jdbc.sql(
                                 "INSERT INTO"

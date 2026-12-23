@@ -39,6 +39,10 @@ public class CouponService implements CouponApi {
         store.release(memberId, memberCouponId, orderId);
     }
 
+    public void restore(long memberId, long memberCouponId, long orderId) {
+        store.restore(memberId, memberCouponId, orderId);
+    }
+
     @Transactional(readOnly = true)
     public long usableCount(long memberId) {
         return store.usableCount(memberId);

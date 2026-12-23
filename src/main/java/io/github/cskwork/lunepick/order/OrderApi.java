@@ -11,6 +11,13 @@ public interface OrderApi {
 
     PaymentResult fail(String orderNo, String paymentKey, BigDecimal amount, String state);
 
+    /**
+     * Cancels a member's own order. An unpaid order releases its reservations; a paid order gets
+     * its points, coupon and stock back, and the caller must cancel the payment. Repeating the call
+     * returns the cancelled order unchanged.
+     */
+    PaymentResult cancel(long memberId, String orderNo);
+
     /** Joins the caller's transaction without acquiring the potentially locked order row. */
     void holdForReconciliation(long orderId, String reason);
 

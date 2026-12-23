@@ -19,5 +19,7 @@ public interface CouponStore {
 
     void release(long memberId, long memberCouponId, long orderId);
 
+    void restore(long memberId, long memberCouponId, long orderId);
+
     long usableCount(long memberId);
 }

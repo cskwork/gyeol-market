@@ -137,7 +137,8 @@ describe('shared storefront fixture requests through the real demoFetch', () => 
       const paidSnapshot = ['orders', 'order-detail', 'my-summary', 'coupons'].includes(name)
       const orderRequest = contract.path === '/api/orders' && contract.method === 'POST'
       const paymentRequest = contract.path === '/api/payments/confirm'
-      if (name === 'addresses' || paidSnapshot || orderRequest || paymentRequest) {
+      const cancelRequest = contract.path === '/api/payments/cancel'
+      if (name === 'addresses' || cancelRequest || paidSnapshot || orderRequest || paymentRequest) {
         const address = await call('POST', fixture('address-create').path, fixture('address-create').request, headers)
         expect(address.response.status).toBe(201)
         const coupons = await call('GET', fixture('coupons').path, undefined, headers)
@@ -148,7 +149,7 @@ describe('shared storefront fixture requests through the real demoFetch', () => 
 
         headers['Idempotency-Key'] = 'shared-demo-contract-order'
         if (name === 'error-idempotency-required') delete headers['Idempotency-Key']
-        if (paidSnapshot || paymentRequest || name === 'error-idempotency-conflict') {
+        if (paidSnapshot || paymentRequest || cancelRequest || name === 'error-idempotency-conflict') {
           const expiryScenario = name === 'error-invalid-order-state'
           // Keep the fixture's 16000 payment amount: 20000 sunscreen, free
           // shipping and 4000 points. Only generated order/payment IDs change.
@@ -168,7 +169,8 @@ describe('shared storefront fixture requests through the real demoFetch', () => 
             request!.orderNo = order.body.data.orderNo
             request!.paymentKey = String(order.body.data.paymentKey)
           }
-          if (paidSnapshot) {
+          if (cancelRequest) request!.orderNo = order.body.data.orderNo
+          if (paidSnapshot || cancelRequest) {
             const paid = await call('POST', fixture('payment-confirm').path, {
               ...fixture('payment-confirm').request,
               orderNo: order.body.data.orderNo, paymentKey: String(order.body.data.paymentKey),
@@ -199,6 +201,7 @@ describe('shared storefront fixture requests through the real demoFetch', () => 
           expect(totals).toEqual(contractTotals)
           expect(demoName).toBeTypeOf(typeof contractName)
         }
+        if (name === 'payment-cancel') expect(actual.body.data.status).toBe('CANCELLED')
         if (name === 'order-create') expect(actual.body.data.amount).toBe(44360)
         if (name === 'error-rate-limited') expect(actual.response.headers.get('Retry-After')).toBeNull()
         if (name === 'error-idempotency-conflict') expect(actual.body.data.amount).toBe(44360)

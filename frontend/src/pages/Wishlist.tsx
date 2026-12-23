@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listWishlist, removeWishlist } from '@/lib/wishlist'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { useRequireAuth } from '@/lib/useRequireAuth'
 import type { WishlistItem, ProductListItem, PageMeta } from '@/lib/types'
 import ProductCard from '@/components/ProductCard/ProductCard'
@@ -84,6 +85,7 @@ function WishlistCardWrapper({ item, onRemove, isRemoving }: WishlistCardWrapper
 
 export default function Wishlist() {
   useRequireAuth()
+  usePageTitle('찜 목록')
 
   const queryClient = useQueryClient()
 
