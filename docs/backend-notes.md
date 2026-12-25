@@ -41,6 +41,9 @@ flowchart LR
     order --> address
     order --> coupon
     payment -->|OrderApi| order
+    review -->|PurchaseApi| order
+    review -->|CatalogReviewApi| catalog
+    review -->|MemberApi| member
     member -. MemberRegistered .-> coupon
     catalog -. ProductChanged .-> search
     shared[shared: envelope, Clock, security policy, rate-limit engine]
@@ -62,7 +65,8 @@ Responses use `{success,data?,meta?,error?}`. Absent envelope fields are omitted
 | search (3) | GET `/api/search/products`, `/api/search/autocomplete`, `/api/search/popular` |
 | member (4) | POST `/api/auth/signup`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` |
 | cart (5) | GET `/api/cart`; POST `/api/cart/items`; PATCH/DELETE `/api/cart/items/{id}`; POST `/api/cart/merge` |
-| address (2) | GET/POST `/api/me/addresses` |
+| address (4) | GET/POST `/api/me/addresses`; PATCH/DELETE `/api/me/addresses/{id}` |
+| review (5) | POST `/api/products/{id}/reviews`; GET `/api/me/reviews`, `/api/me/reviews/writable`; PATCH/DELETE `/api/me/reviews/{id}` |
 | coupon (1) | GET `/api/me/coupons` |
 | wishlist (3) | GET/POST `/api/me/wishlist`; DELETE `/api/me/wishlist/{productId}` |
 | order (4) | POST/GET `/api/orders`; GET `/api/orders/{orderNo}`; GET `/api/me/summary` |

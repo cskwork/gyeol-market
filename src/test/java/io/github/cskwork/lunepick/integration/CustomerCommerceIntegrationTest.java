@@ -183,6 +183,33 @@ class CustomerCommerceIntegrationTest extends EmbeddedDatabase {
     }
 
     @Test
+    void addressEditsAndRemovalKeepExactlyOneDefaultAndStayWithTheirOwner() throws Exception {
+        long first = addresses.create(MEMBER, address(false)).id();
+        long second = addresses.create(MEMBER, address(false)).id();
+        String valid =
+                "{\"recipientName\":\"새 이름\",\"phone\":\"01098765432\",\"zipcode\":\"04500\",\"addressMain\":\"새 주소\",\"isDefault\":true}";
+        mvc.perform(
+                        as(OTHER, patch("/api/me/addresses/" + second))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(valid))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(OTHER, delete("/api/me/addresses/" + second)))
+                .andExpect(status().isNotFound());
+        mvc.perform(
+                        as(MEMBER, patch("/api/me/addresses/" + second))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(valid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.phone").value("010-9876-5432"))
+                .andExpect(jsonPath("$.data.isDefault").value(true));
+        assertThat(addressApi.owned(MEMBER, first).isDefault()).isFalse();
+        mvc.perform(as(MEMBER, delete("/api/me/addresses/" + second))).andExpect(status().isOk());
+        assertThat(addresses.list(MEMBER)).singleElement().matches(AddressApi.Address::isDefault);
+        mvc.perform(as(MEMBER, delete("/api/me/addresses/" + first))).andExpect(status().isOk());
+        assertThat(addresses.list(MEMBER)).isEmpty();
+    }
+
+    @Test
     void addressNormalizationDefaultsAndOwnershipMatchStorefront() throws Exception {
         var response =
                 body(

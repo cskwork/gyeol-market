@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { apiPost, setAccessToken, setRefreshToken, ApiError } from '@/lib/api'
+import { apiPost, setAccessToken, setRefreshToken } from '@/lib/api'
 import { guestItemCount } from '@/lib/guestCart'
 import { usePageTitle } from '@/lib/usePageTitle'
 import type { LoginRequest, LoginResponse } from '@/lib/types'
 import { IS_DEMO } from '@/lib/demo'
 import { DEMO_ACCOUNT } from '@/demo/fixtures'
+import { errorMessage } from '@/lib/errors'
+import AuthField from './AuthField'
+import AuthLayout from './AuthLayout'
 import styles from './auth.module.css'
 
 interface FormErrors {
@@ -64,101 +67,55 @@ export default function Login() {
       queryClient.removeQueries({ queryKey: ['cart'] })
       navigate(from, { replace: true })
     } catch (err) {
-      if (err instanceof ApiError) {
-        setGlobalError(err.message)
-      } else {
-        setGlobalError('로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.')
-      }
+      setGlobalError(errorMessage(err))
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.card}>
-        <Link to="/" className={styles.logo} aria-label="루네픽 홈으로">
-          <span className={styles.logoMark} aria-hidden="true">루</span>
-          <span className={styles.logoText}>LUNEPICK</span>
-        </Link>
-
-        <h1 className={styles.title}>로그인</h1>
-
-        {waitingItems > 0 && (
-          <p className={styles.cartHint}>
-            담아둔 상품 <strong>{waitingItems}개</strong>는 로그인하면 내 장바구니로 옮겨집니다.
-          </p>
-        )}
-
-        {IS_DEMO && !signedUpEmail && (
-          <p className={styles.demoHint}>
-            데모 계정이 입력되어 있습니다. 그대로 로그인하거나 아무 이메일로 새로 시작할 수 있습니다.
-          </p>
-        )}
-
-        <form className={styles.form} onSubmit={handleSubmit} noValidate>
-          {signedUp && !globalError && (
-            <div className={styles.successNotice} role="status">
-              회원가입이 완료되었습니다. 로그인해주세요.
-            </div>
-          )}
-          {globalError && (
-            <div className={styles.globalError} role="alert">
-              {globalError}
-            </div>
-          )}
-
-          <div className={styles.field}>
-            <label htmlFor="email" className={styles.label}>이메일</label>
-            <input
-              id="email"
-              type="email"
-              className={`${styles.input} ${errors.email ? styles.error : ''}`}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="example@email.com"
-              autoComplete="email"
-              aria-invalid={Boolean(errors.email)}
-              aria-describedby={errors.email ? 'email-error' : undefined}
-            />
-            {errors.email && (
-              <span id="email-error" className={styles.fieldError} role="alert">{errors.email}</span>
-            )}
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="password" className={styles.label}>비밀번호</label>
-            <input
-              id="password"
-              type="password"
-              className={`${styles.input} ${errors.password ? styles.error : ''}`}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="비밀번호 입력"
-              autoComplete="current-password"
-              aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? 'password-error' : undefined}
-            />
-            {errors.password && (
-              <span id="password-error" className={styles.fieldError} role="alert">{errors.password}</span>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className={styles.submitBtn}
-            disabled={submitting}
-            aria-busy={submitting}
-          >
-            {submitting ? '로그인 중…' : '로그인'}
-          </button>
-        </form>
-
-        <p className={styles.footer}>
-          아직 회원이 아니신가요?{' '}
-          <Link to="/signup" state={{ from }} className={styles.footerLink}>회원가입</Link>
+    <AuthLayout title="로그인">
+      {waitingItems > 0 && (
+        <p className={styles.note}>
+          담아둔 상품 <strong>{waitingItems}개</strong>는 로그인하면 내 장바구니로 옮겨집니다.
         </p>
-      </div>
-    </div>
+      )}
+      {signedUp && !globalError && <p className={styles.note} role="status">회원가입이 완료되었습니다. 로그인해주세요.</p>}
+      {IS_DEMO && !signedUpEmail && (
+        <p className={styles.note}>
+          데모 계정이 입력되어 있습니다. 그대로 로그인하거나 아무 이메일로 새로 시작할 수 있습니다.
+        </p>
+      )}
+
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        <AuthField
+          id="email"
+          label="이메일"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="example@email.com"
+          autoComplete="email"
+          error={errors.email}
+        />
+        <AuthField
+          id="password"
+          label="비밀번호"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          error={errors.password}
+        />
+        {globalError && <p className="form-error" role="alert">{globalError}</p>}
+        <button type="submit" className="btn btn--primary btn--block" disabled={submitting} aria-busy={submitting}>
+          {submitting ? '로그인하는 중' : '로그인'}
+        </button>
+      </form>
+
+      <p className={styles.footer}>
+        아직 회원이 아니신가요? <Link to="/signup" state={{ from }}>회원가입</Link>
+      </p>
+    </AuthLayout>
   )
 }

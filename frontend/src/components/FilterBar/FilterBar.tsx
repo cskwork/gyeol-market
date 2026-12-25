@@ -1,4 +1,4 @@
-import type { SortOption } from '@/lib/types'
+import { SORT_OPTIONS } from '@/lib/products'
 import styles from './FilterBar.module.css'
 
 export interface AppliedFilter {
@@ -6,29 +6,24 @@ export interface AppliedFilter {
   label: string
 }
 
-interface FilterBarProps {
-  sort: SortOption
-  onSortChange: (s: SortOption) => void
+interface FilterBarProps<T extends string> {
+  sort: T
+  onSortChange: (s: T) => void
+  /** Defaults to the sorts every product list supports. */
+  options?: { value: T; label: string }[]
   appliedFilters?: AppliedFilter[]
   onRemoveFilter?: (id: string) => void
   onFilterClick?: () => void
 }
 
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: 'POPULAR', label: '인기순' },
-  { value: 'LATEST', label: '신상품순' },
-  { value: 'PRICE_ASC', label: '낮은가격순' },
-  { value: 'PRICE_DESC', label: '높은가격순' },
-  { value: 'RATING', label: '리뷰순' },
-]
-
-export default function FilterBar({
+export default function FilterBar<T extends string>({
   sort,
   onSortChange,
+  options = SORT_OPTIONS as { value: string; label: string }[] as { value: T; label: string }[],
   appliedFilters = [],
   onRemoveFilter,
   onFilterClick,
-}: FilterBarProps) {
+}: FilterBarProps<T>) {
   return (
     <div className={styles.bar} role="toolbar" aria-label="정렬 및 필터">
       {/* Sort */}
@@ -36,10 +31,10 @@ export default function FilterBar({
         <select
           className={styles.sortSelect}
           value={sort}
-          onChange={(e) => onSortChange(e.target.value as SortOption)}
+          onChange={(e) => onSortChange(e.target.value as T)}
           aria-label="정렬 기준 선택"
         >
-          {SORT_OPTIONS.map((opt) => (
+          {options.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>

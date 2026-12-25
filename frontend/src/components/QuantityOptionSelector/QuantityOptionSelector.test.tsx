@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import QuantityOptionSelector, { type SelectedOption } from './QuantityOptionSelector'
 import type { ProductOptionSummary } from '@/lib/types'
-import { byText, changeValue, click, render, type Rendered } from '@/testing/render'
+import { byText, click, render, type Rendered } from '@/testing/render'
 
 const OPTIONS: ProductOptionSummary[] = [
   { optionId: 1, optionName: '50ml', optionPrice: 0, status: 'ON_SALE', availableQuantity: null },
@@ -32,11 +32,11 @@ describe('QuantityOptionSelector', () => {
     const consoleError = vi.spyOn(console, 'error')
     const onSelected = vi.fn()
     view = render(<Parent onSelected={onSelected} />)
-    const select = view.container.querySelector<HTMLSelectElement>('#option-select')
+    const choose = (name: RegExp) => click(byText(view!.container, 'button[aria-pressed]', name))
 
-    changeValue(select, '1')
-    changeValue(select, '2')
-    click(byText(view.container, 'button', '+'))
+    choose(/^50ml/)
+    choose(/^100ml/)
+    click(view.container.querySelector('button[aria-label="50ml 수량 늘리기"]'))
     click(view.container.querySelector('button[aria-label="50ml 옵션 제거"]'))
 
     expect(consoleError).not.toHaveBeenCalled()
@@ -52,9 +52,25 @@ describe('QuantityOptionSelector', () => {
   it('ignores re-selecting an option that is already chosen', () => {
     const onSelected = vi.fn()
     view = render(<Parent onSelected={onSelected} />)
-    const select = view.container.querySelector<HTMLSelectElement>('#option-select')
-    changeValue(select, '2')
-    changeValue(select, '2')
+    const choose = (name: RegExp) => click(byText(view!.container, 'button[aria-pressed]', name))
+    choose(/^100ml/)
+    choose(/^100ml/)
     expect(onSelected).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a sold-out option without letting anyone choose it', () => {
+    const onSelected = vi.fn()
+    view = render(
+      <QuantityOptionSelector
+        options={[...OPTIONS, { optionId: 3, optionName: '리필', optionPrice: 0, status: 'SOLD_OUT', availableQuantity: 0 }]}
+        unitPrice={20000}
+        onChange={onSelected}
+      />,
+    )
+    const refill = byText<HTMLButtonElement>(view.container, 'button', '리필')
+    expect(refill?.textContent).toContain('품절')
+    click(refill)
+    expect(refill?.disabled).toBe(true)
+    expect(onSelected).not.toHaveBeenCalled()
   })
 })

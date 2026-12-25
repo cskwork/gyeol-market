@@ -1,0 +1,14 @@
+{
+  "method": "DELETE",
+  "path": "/api/me/reviews/999999",
+  "status": 404,
+  "body": {
+    "success": false,
+    "error": {
+      "code": "REVIEW_NOT_FOUND",
+      "message": "리뷰를 찾을 수 없습니다.",
+      "path": "/api/me/reviews/999999",
+      "traceId": "contract-trace-id"
+    }
+  }
+}

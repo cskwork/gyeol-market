@@ -1,0 +1,27 @@
+.list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.guide {
+  color: var(--ink-700);
+}
+
+.ended {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ended h2 {
+  font-size: 1.125rem;
+}
+
+.skeleton {
+  height: 220px;
+}

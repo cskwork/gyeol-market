@@ -13,7 +13,12 @@ import ProductList from './pages/ProductList'
 import MyPage from './pages/MyPage'
 import OrderHistory from './pages/OrderHistory'
 import Wishlist from './pages/Wishlist'
+import AccountLayout from './pages/account/AccountLayout'
+import Addresses from './pages/account/Addresses'
+import Coupons from './pages/account/Coupons'
+import Reviews from './pages/account/Reviews'
 import NotFound from './pages/NotFound'
+import RequireMember from './components/RequireMember'
 import DemoNotice from './components/DemoNotice/DemoNotice'
 import { IS_DEMO } from './lib/demo'
 
@@ -35,14 +40,21 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/cart" element={<Cart />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/order/complete" element={<OrderDetail />} />
-        <Route path="/orders/:orderNo" element={<OrderDetail />} />
         <Route path="/search" element={<Search />} />
         <Route path="/category/:id" element={<ProductList />} />
-        <Route path="/mypage" element={<MyPage />} />
-        <Route path="/orders" element={<OrderHistory />} />
-        <Route path="/wishlist" element={<Wishlist />} />
+        <Route element={<RequireMember />}>
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/order/complete" element={<OrderDetail />} />
+          <Route path="/orders/:orderNo" element={<OrderDetail />} />
+          <Route element={<AccountLayout />}>
+            <Route path="/mypage" element={<MyPage />} />
+            <Route path="/mypage/reviews" element={<Reviews />} />
+            <Route path="/mypage/coupons" element={<Coupons />} />
+            <Route path="/mypage/addresses" element={<Addresses />} />
+            <Route path="/orders" element={<OrderHistory />} />
+            <Route path="/wishlist" element={<Wishlist />} />
+          </Route>
+        </Route>
         {import.meta.env.DEV && (
           <Route
             path="/dev"

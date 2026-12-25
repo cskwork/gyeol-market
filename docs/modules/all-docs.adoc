@@ -41,3 +41,7 @@ include::module-order.adoc[]
 plantuml::module-payment.puml[,,format=svg]
 include::module-payment.adoc[]
 
+== Review
+plantuml::module-review.puml[,,format=svg]
+include::module-review.adoc[]
+

@@ -1,30 +1,8 @@
 .bar {
-  position: sticky;
-  top: var(--gnb-height-mobile);
-  z-index: var(--z-sticky);
-  background: var(--white);
-  border-bottom: 1px solid var(--grey-200);
-  height: var(--sticky-bar-height);
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 0 var(--space-5);
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-/* Line the toolbar up with the 1200px content column on wide screens. */
-@media (min-width: 768px) {
-  .bar {
-    padding-inline: max(var(--space-8), calc((100% - var(--container-max)) / 2 + var(--space-8)));
-  }
-}
-
-
-@media (min-width: 1024px) {
-  .bar {
-    top: var(--gnb-height-desktop);
-  }
+  flex-wrap: wrap;
 }
 
 /* Sort dropdown */

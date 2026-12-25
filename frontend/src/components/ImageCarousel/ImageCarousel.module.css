@@ -1,145 +1,68 @@
 .root {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  gap: var(--space-4);
 }
 
-/* Main image */
 .main {
   position: relative;
-  aspect-ratio: 1 / 1;
   overflow: hidden;
-  border-radius: var(--radius-md);
-  background: var(--grey-100);
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--white);
 }
 
 .mainImage {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
-.mainImage.fade {
-  opacity: 0;
-}
-
-/* Nav arrows — visible on hover (desktop) */
 .arrow {
   position: absolute;
   top: 50%;
-  transform: translateY(-50%);
-  z-index: 2;
-  width: var(--touch-target);
-  height: var(--touch-target);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink-700);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out);
-  cursor: pointer;
-  box-shadow: var(--shadow-card);
-}
-
-.main:hover .arrow,
-.main:focus-within .arrow {
-  opacity: 1;
-}
-
-/* Touch screens have no hover: keep the arrows visible. */
-@media (hover: none) {
-  .arrow {
-    opacity: 1;
-  }
-}
-
-.arrow:hover {
-  background: var(--white);
-}
-
-.arrowPrev {
-  left: var(--space-3);
-}
-
-.arrowNext {
-  right: var(--space-3);
-}
-
-/* Dots — mobile */
-.dots {
-  display: flex;
-  justify-content: center;
-  gap: 0;
-}
-
-/* 44px hit area; the visible dot is drawn by ::before. */
-.dot {
   display: grid;
   place-items: center;
   width: var(--touch-target);
   height: var(--touch-target);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-
-.dot::before {
-  content: '';
-  width: 6px;
-  height: 6px;
   border-radius: 50%;
-  background: var(--grey-500);
-  transition: background var(--dur-fast) var(--ease-out), width var(--dur-fast) var(--ease-out);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink-900);
+  translate: 0 -50%;
 }
 
-.dot.active::before {
-  background: var(--action);
-  width: 16px;
-  border-radius: var(--radius-pill);
+.arrow:hover {
+  background: var(--white);
+  color: var(--action);
 }
 
-/* Thumbnail strip — desktop */
+.arrowPrev {
+  left: var(--space-4);
+}
+
+.arrowNext {
+  right: var(--space-4);
+}
+
 .thumbs {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .dots {
-    display: none;
-  }
-
-  .thumbs {
-    display: flex;
-    gap: var(--space-2);
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
+  display: flex;
+  gap: var(--space-3);
 }
 
 .thumb {
-  flex-shrink: 0;
   width: 64px;
-  height: 64px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  border: 2px solid transparent;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out);
-  background: var(--grey-100);
+  aspect-ratio: 1;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .thumb.active {
-  border-color: var(--action);
+  background: var(--ink-900);
 }
 
 .thumbImage {
   width: 100%;
   height: 100%;
+  border-radius: 9px;
   object-fit: cover;
-  display: block;
 }

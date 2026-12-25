@@ -1,0 +1,23 @@
+{
+  "method": "PATCH",
+  "path": "/api/me/reviews/10001",
+  "status": 200,
+  "request": {
+    "rating": 4,
+    "title": "",
+    "body": "테스트에서 생성하는 합성 리뷰입니다."
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "id": 10001,
+      "productId": 3,
+      "productName": "카밍 시카 진정 크림 70ml",
+      "thumbnailUrl": "/images/products/dermaharang-calming-cica-cream-70ml.png",
+      "rating": 4,
+      "title": null,
+      "body": "테스트에서 생성하는 합성 리뷰입니다.",
+      "createdAt": "2026-10-28T00:00:00Z"
+    }
+  }
+}

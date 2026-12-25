@@ -8,7 +8,7 @@ import type {
   AddToCartResponse, AddressResponse, ApiResponse, AutocompleteResponse, CartMergeResponse,
   CartResponse, ConfirmPaymentResponse, CreateOrderResponse, LoginResponse, MyOrderListItem,
   MySummary, OrderDetail, PopularResponse, ProductDetail, ProductListItem, SignupResponse,
-  WishlistItem,
+  WishlistItem, MyReview, ProductReview, WritableProduct,
 } from './types'
 
 vi.mock('./demo', () => ({ IS_DEMO: false }))
@@ -151,13 +151,11 @@ describe('fields consumed by storefront pages', () => {
     expect(product.images[0]).toMatchObject({ imageId: expect.any(Number), sortOrder: 1, isThumbnail: true })
     expect(product.images.every((image) => image.url.startsWith('/images/products/'))).toBe(true)
     expect(product.categories[0]).toEqual({ categoryId: 1, categoryName: '스킨케어', categorySlug: 'skincare' })
+    expect(product.notes?.specs[0]).toEqual({ label: '용량', body: '50ml 또는 100ml' })
+    expect(product.notes?.usage.length).toBeGreaterThan(0)
+    expect(product.notes?.cautions.length).toBeGreaterThan(0)
   })
   it('pins nonempty review fields as well as the seed empty page', async () => {
-    // Mirrors the page-local ProductReview in pages/ProductDetail.tsx.
-    interface ProductReview {
-      id: number; productId: number; rating: number; title: string | null
-      body: string; imageUrls: string[] | null; createdAt: string
-    }
     const contract = serve('product-reviews-example')
     const result = await apiGetPage<ProductReview[]>(pathOf(contract))
     const review = result.data[0]
@@ -329,6 +327,14 @@ describe('fields consumed by cart, checkout, and account pages', () => {
       expect(Number.isFinite(Date.parse(coupon.issuedAt!))).toBe(true)
       expect(Date.parse(coupon.expiresAt!)).toBeGreaterThan(Date.parse(coupon.issuedAt!))
     }
+  })
+  it('supplies the review fields of the account and product pages', async () => {
+    let contract = serve('my-reviews')
+    const [review] = await apiGet<MyReview[]>(pathOf(contract))
+    expect(review).toMatchObject({ productId: 3, productName: '카밍 시카 진정 크림 70ml', rating: 5, title: '계약 검증용 리뷰' })
+    contract = serve('reviews-writable')
+    const [writable] = await apiGet<WritableProduct[]>(pathOf(contract))
+    expect(Number.isFinite(Date.parse(writable.purchasedAt))).toBe(true)
   })
   it('reports paid order, point, and usable coupon totals', async () => {
     const contract = serve('my-summary')

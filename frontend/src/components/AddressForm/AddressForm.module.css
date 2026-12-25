@@ -1,0 +1,34 @@
+.form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .form {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .recipientName,
+  .phone {
+    grid-column: span 3;
+  }
+
+  .zipcode {
+    grid-column: span 2;
+  }
+
+  .addressMain {
+    grid-column: span 4;
+  }
+
+  .addressDetail,
+  .wide {
+    grid-column: 1 / -1;
+  }
+}

@@ -27,3 +27,19 @@
   text-decoration: line-through;
   font-variant-numeric: tabular-nums;
 }
+
+.lg {
+  gap: var(--space-2) var(--space-4);
+}
+
+.lg .discount,
+.lg .salePrice {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: var(--fw-regular);
+  line-height: 1.1;
+}
+
+.lg .original {
+  font-size: 1rem;
+}

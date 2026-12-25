@@ -18,6 +18,19 @@ export interface MemberCoupon {
   issuedAt: string | null
 }
 
+/** "3,000원", "10%" or "무료배송": the short form on a coupon. */
+export function couponBenefit(coupon: MemberCoupon): string {
+  switch (coupon.discountType) {
+    case 'FIXED_AMOUNT': return `${coupon.discountValue.toLocaleString('ko-KR')}원`
+    case 'PERCENTAGE': return `${coupon.discountValue}%`
+    case 'FREE_SHIPPING': return '무료배송'
+  }
+}
+
+export function couponCondition(coupon: MemberCoupon): string {
+  return coupon.minOrderAmount ? `${coupon.minOrderAmount.toLocaleString('ko-KR')}원 이상 주문할 때` : '주문 금액 제한 없음'
+}
+
 export function shippingFee(productAmount: number): number {
   return productAmount > 0 && productAmount < FREE_SHIPPING_THRESHOLD ? SHIPPING_FEE : 0
 }
@@ -41,6 +54,13 @@ export function couponDiscount(coupon: MemberCoupon, productAmount: number): num
     case 'PERCENTAGE': return (productAmount * coupon.discountValue) / 100
     case 'FREE_SHIPPING': return shippingFee(productAmount)
   }
+}
+
+/** The usable coupon that saves the most on this order, or null when none saves anything. */
+export function bestCoupon(coupons: MemberCoupon[], productAmount: number, now = Date.now()): MemberCoupon | null {
+  const savings = (coupon: MemberCoupon) =>
+    isCouponAvailable(coupon, now) && meetsCouponMinimum(coupon, productAmount) ? couponDiscount(coupon, productAmount) : 0
+  return coupons.reduce<MemberCoupon | null>((best, coupon) => (savings(coupon) > (best ? savings(best) : 0) ? coupon : best), null)
 }
 
 export interface OrderQuote {

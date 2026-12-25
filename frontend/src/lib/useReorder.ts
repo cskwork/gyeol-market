@@ -1,6 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api'
 import { addToCart } from './cart'
+import { useAction } from './useAction'
 import type { OrderItemResponse } from './types'
 
 export interface ReorderResult {
@@ -30,7 +31,7 @@ export async function reorder(items: OrderItemResponse[]): Promise<ReorderResult
 
 export function useReorder(items: OrderItemResponse[], onSuccess: (result: ReorderResult) => void) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useAction({
     mutationFn: () => reorder(items),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
     onSuccess,

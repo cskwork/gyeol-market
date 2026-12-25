@@ -1,0 +1,25 @@
+.list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.address {
+  font-style: normal;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.actions p {
+  flex-basis: 100%;
+  font-size: 0.9375rem;
+}
+
+.skeleton {
+  height: 220px;
+}

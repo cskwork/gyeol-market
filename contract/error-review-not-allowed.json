@@ -1,0 +1,19 @@
+{
+  "method": "POST",
+  "path": "/api/products/1/reviews",
+  "status": 403,
+  "request": {
+    "rating": 5,
+    "title": "계약 검증용 리뷰",
+    "body": "테스트에서 생성하는 합성 리뷰입니다."
+  },
+  "body": {
+    "success": false,
+    "error": {
+      "code": "REVIEW_NOT_ALLOWED",
+      "message": "결제를 마친 상품에만 리뷰를 쓸 수 있습니다.",
+      "path": "/api/products/1/reviews",
+      "traceId": "contract-trace-id"
+    }
+  }
+}

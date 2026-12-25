@@ -36,7 +36,29 @@ public final class CatalogViews {
             String title,
             String body,
             List<String> imageUrls,
-            OffsetDateTime createdAt) {}
+            OffsetDateTime createdAt,
+            String authorName) {}
+
+    /** One stored line of buying information; only SPEC lines have a label. */
+    public record Note(String kind, String label, String body) {}
+
+    public record Spec(String label, String body) {}
+
+    public record Notes(List<Spec> specs, List<String> usage, List<String> cautions) {
+        public static Notes from(List<Note> lines) {
+            return new Notes(
+                    lines.stream()
+                            .filter(line -> line.kind().equals("SPEC"))
+                            .map(line -> new Spec(line.label(), line.body()))
+                            .toList(),
+                    bodies(lines, "USAGE"),
+                    bodies(lines, "CAUTION"));
+        }
+
+        private static List<String> bodies(List<Note> lines, String kind) {
+            return lines.stream().filter(line -> line.kind().equals(kind)).map(Note::body).toList();
+        }
+    }
 
     public record ProductDetail(
             long productId,
@@ -52,12 +74,14 @@ public final class CatalogViews {
             String description,
             List<Option> options,
             List<Image> images,
-            List<CategoryPath> categories) {
+            List<CategoryPath> categories,
+            Notes notes) {
         public static ProductDetail from(
                 CatalogProduct p,
                 List<Option> options,
                 List<Image> images,
-                List<CategoryPath> categories) {
+                List<CategoryPath> categories,
+                Notes notes) {
             ProductListItem item = p.listItem();
             return new ProductDetail(
                     item.productId(),
@@ -73,7 +97,8 @@ public final class CatalogViews {
                     p.description(),
                     options,
                     images,
-                    categories);
+                    categories,
+                    notes);
         }
     }
 }

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { apiGet, apiGetPage, apiPost, apiPostWithHeaders } from './api'
+import { apiDelete, apiGet, apiGetPage, apiPatch, apiPost, apiPostWithHeaders } from './api'
 import type {
   AddressResponse,
   CreateAddressRequest,
@@ -20,6 +20,14 @@ export function fetchAddresses(signal?: AbortSignal): Promise<AddressResponse[]>
 
 export function createAddress(body: CreateAddressRequest): Promise<AddressResponse> {
   return apiPost<AddressResponse>('/me/addresses', body)
+}
+
+export function updateAddress(id: number, body: CreateAddressRequest): Promise<AddressResponse> {
+  return apiPatch<AddressResponse>(`/me/addresses/${id}`, body)
+}
+
+export function deleteAddress(id: number): Promise<null> {
+  return apiDelete<null>(`/me/addresses/${id}`)
 }
 
 // --- Orders -------------------------------------------------------------------
@@ -51,7 +59,7 @@ export function cancelOrder(orderNo: string): Promise<ConfirmPaymentResponse> {
 
 /** Reloads everything an order or a cancellation changes: cart, points, coupons, history. */
 export function refreshAfterOrderChange(queryClient: QueryClient): void {
-  for (const key of ['cart', 'my-summary', 'my-coupons', 'myOrders', 'order']) {
+  for (const key of ['cart', 'my-summary', 'my-coupons', 'myOrders', 'order', 'my-reviews']) {
     void queryClient.invalidateQueries({ queryKey: [key] })
   }
 }

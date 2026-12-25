@@ -10,20 +10,25 @@ Each module keeps implementation under `internal/`; other modules may only use t
 
 | Module | Public API (root package) | Publishes | Consumes |
 | --- | --- | --- | --- |
-| `catalog` | `CatalogApi` (search snapshots, product summaries), `CatalogStockApi` (option snapshots, `reserve`, `release`) | `ProductChanged(productId)` | - |
+| `catalog` | `CatalogApi` (search snapshots, product summaries), `CatalogStockApi` (option snapshots, `reserve`, `release`), `CatalogReviewApi` (stores reviews and the rating they add up to) | `ProductChanged(productId)` | - |
 | `search` | `SearchApi` (search, autocomplete, popular) | - | `CatalogApi`; listens to `ProductChanged` |
 | `member` | `MemberApi` (member lookup, `availablePoints`, `reservePoints`, `settlePoints`, `releasePoints`, `refundPoints`) | `MemberRegistered(memberId)` | - |
 | `coupon` | `CouponApi` (`list`, `reserve`, `redeem`, `release`, `restore`, `usableCount`) | - | listens to `MemberRegistered` (welcome coupons) |
 | `cart` | `CartApi` (`selectedItemIds`, `clearPurchased`) | - | `CatalogStockApi`, `CatalogApi` |
 | `address` | `AddressApi` (`owned`) | - | - |
 | `wishlist` | `WishlistApi` (`list`, `add`, `remove`) | - | `CatalogApi` |
-| `order` | `OrderApi` (`paymentTarget`, `confirm`, `fail`, `cancel`, `holdForReconciliation`) | - | `CatalogApi`, `CatalogStockApi`, `MemberApi`, `CartApi`, `AddressApi`, `CouponApi` |
+| `order` | `OrderApi` (`paymentTarget`, `confirm`, `fail`, `cancel`, `holdForReconciliation`), `PurchaseApi` (products a member has paid for) | - | `CatalogApi`, `CatalogStockApi`, `MemberApi`, `CartApi`, `AddressApi`, `CouponApi` |
 | `payment` | none (HTTP only); `internal/application/PaymentGateway` is the provider port | - | `OrderApi` |
+| `review` | none (HTTP only) | - | `PurchaseApi`, `CatalogApi`, `CatalogReviewApi`, `MemberApi` |
 | `shared` | `ApiResponse`, `ApiException`, `PageQuery`, `PageMeta`, `WebPolicyContributor` | - | - |
 
 `shared` owns the platform: response envelope and error handler, `SecurityConfiguration`, the Bucket4j rate-limit filter, `RequestIdFilter`, SPA hosting at `/app/`, and outbox maintenance. Modules contribute their own public routes, rate budgets and ETag paths through `WebPolicyContributor`, so `shared` never lists business routes.
 
-Persistence style: JPA for member/session aggregates; `JdbcClient` with record mappings for catalog and commerce reads and set-based updates; `JdbcTemplate` for queue claims. Schema is managed by Flyway (`src/main/resources/db/migration`, V1 to V19; there is no V15), with `ddl-auto: validate` and open-in-view disabled. Money is `BigDecimal`, time is UTC `Instant` from an injected `Clock`.
+Persistence style: JPA for member/session aggregates; `JdbcClient` with record mappings for catalog and commerce reads and set-based updates; `JdbcTemplate` for queue claims. Schema is managed by Flyway (`src/main/resources/db/migration`, V1 to V21; there is no V15), with `ddl-auto: validate` and open-in-view disabled. Money is `BigDecimal`, time is UTC `Instant` from an injected `Clock`.
+
+## Reviews
+
+`review/internal/application/ReviewService.java` decides who may write: a member who has paid for the product, once per product (403 `REVIEW_NOT_ALLOWED`, 409 `REVIEW_ALREADY_WRITTEN`, backed by a unique key on member and product). The text rules are in `WriteReview`. Reviews are catalog data, because the product's rating and count are shown with every product, so the store sits behind `CatalogReviewApi` and changes the review and the product's rating in one transaction. Public reviews carry a masked author name (`AuthorName`), never the member id. Cancelling an order later keeps a review that is already written.
 
 ## Transactions and locking
 
@@ -138,5 +143,7 @@ Completed publications are deleted (`completion-mode: delete`) and restart repub
 Outside `local`/`test`, startup fails fast if signing keys, the refresh cipher secret or the webhook secret are missing or equal to the development values. Platform defaults (`src/main/resources/application.yml`): virtual threads on, Hikari pool 20, scheduler pool 3, graceful shutdown. All `lunepick.*` tuning keys and defaults are listed in [backend-notes.md](backend-notes.md#events-search-and-retention).
 
 ## Frontend integration
+
+`frontend/src/lib` holds the storefront's rules and API calls without any markup: `pricing.ts` (delivery, coupons, points), `checkout.ts` (which cart lines an order covers), `reviews.ts`, `address.ts`, `errors.ts`. Pages compose them with TanStack Query. `/checkout?items=4,7` orders only those options, so the choice survives signing in and reloading. Member pages sit below `RequireMember` (visitors sign in and return to the same address) and share `pages/account/AccountLayout.tsx`. Buttons that write use `lib/useAction.ts`, which ignores the second click of a double click.
 
 `frontend/vite.config.ts` has two targets. The default build is served by Spring Boot at `/app/` (output `src/main/resources/static/app`), and the dev server proxies `/api` and `/images` to `VITE_API_PROXY_TARGET` (default `http://localhost:8080`). `VITE_DEMO=1` (`npm run dev:demo`, `npm run build:demo`) builds a standalone site at `/` with the in-browser mock in `frontend/src/demo` and bundled seed images; this is what the public demo serves. The wire format is pinned by [`contract/`](../contract/README.md) fixtures, checked by backend integration tests and by `frontend/src/lib/backend-contract.test.ts`.

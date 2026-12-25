@@ -1,0 +1,74 @@
+.notes {
+  display: grid;
+  gap: var(--space-9);
+}
+
+.notes h2 {
+  margin-bottom: var(--space-5);
+  font-size: 1.375rem;
+  font-weight: var(--fw-bold);
+}
+
+@media (min-width: 900px) {
+  .notes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-10);
+  }
+}
+
+.specs > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--foil-edge);
+  font-size: 0.9375rem;
+}
+
+.specs dt {
+  color: var(--grey-500);
+}
+
+.usage {
+  counter-reset: step;
+  display: grid;
+  gap: var(--space-5);
+}
+
+.usage li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: var(--space-4);
+  counter-increment: step;
+}
+
+/* Step numbers sit on tiny pouches in the category colour. */
+.usage li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 2px 2px 8px 8px;
+  background: var(--pouch-deep);
+  color: var(--white);
+  font-family: var(--font-display);
+}
+
+.cautions {
+  display: grid;
+  gap: var(--space-4);
+  padding-left: 1.1em;
+  list-style: disc;
+  color: var(--ink-700);
+  font-size: 0.9375rem;
+}
+
+.source {
+  margin-top: var(--space-5);
+  color: var(--grey-500);
+  font-size: 0.875rem;
+}
+
+.source a {
+  text-decoration: underline;
+}

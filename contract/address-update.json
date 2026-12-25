@@ -1,0 +1,25 @@
+{
+  "method": "PATCH",
+  "path": "/api/me/addresses/10001",
+  "status": 200,
+  "request": {
+    "recipientName": "계약 테스트",
+    "phone": "01000000000",
+    "zipcode": "04500",
+    "addressMain": "서울시 계약 테스트로 1",
+    "isDefault": false,
+    "addressDetail": "101호"
+  },
+  "body": {
+    "success": true,
+    "data": {
+      "id": 10001,
+      "recipientName": "계약 테스트",
+      "phone": "010-0000-0000",
+      "zipcode": "04500",
+      "addressMain": "서울시 계약 테스트로 1",
+      "addressDetail": "101호",
+      "isDefault": true
+    }
+  }
+}

@@ -49,7 +49,7 @@ class SearchQueryTest {
                 Arguments.of("PRICE_ASC", "sale_price ASC, product_id ASC"),
                 Arguments.of("PRICE_DESC", "sale_price DESC, product_id ASC"),
                 Arguments.of("RELEVANCE", "relevance DESC, product_id ASC"),
-                Arguments.of("RATING", "product_id ASC"),
+                Arguments.of("RATING", "rating DESC, review_count DESC, product_id ASC"),
                 Arguments.of("unrecognized; DROP TABLE search_documents", "product_id ASC"));
     }
 }

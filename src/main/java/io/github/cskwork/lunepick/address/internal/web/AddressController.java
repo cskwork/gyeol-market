@@ -33,4 +33,21 @@ public class AddressController {
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateAddress request) {
         return ApiResponse.ok(addresses.create(Long.parseLong(jwt.getSubject()), request));
     }
+
+    @PatchMapping("/{addressId:\\d+}")
+    @Operation(summary = "배송지 수정", description = "기본 배송지는 다른 배송지를 기본으로 지정할 때만 바뀝니다.")
+    ApiResponse<Address> update(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable long addressId,
+            @Valid @RequestBody CreateAddress request) {
+        return ApiResponse.ok(
+                addresses.update(Long.parseLong(jwt.getSubject()), addressId, request));
+    }
+
+    @DeleteMapping("/{addressId:\\d+}")
+    @Operation(summary = "배송지 삭제", description = "기본 배송지를 삭제하면 가장 먼저 등록한 배송지가 기본이 됩니다.")
+    ApiResponse<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long addressId) {
+        addresses.delete(Long.parseLong(jwt.getSubject()), addressId);
+        return ApiResponse.ok(null);
+    }
 }

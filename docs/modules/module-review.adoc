@@ -1,0 +1,12 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Description
+|Member reviews: only a paid order for the product allows one, and each product takes one.
+|Base package
+|`io.github.cskwork.lunepick.review`
+|Bean references
+|* `i.g.c.l.c.CatalogReviewApi` (in Catalog) -- Stores member reviews; the review module decides who may write one.
+* `i.g.c.l.c.CatalogApi` (in Catalog) -- The catalog's immutable read contract for other application modules.
+* `i.g.c.l.o.PurchaseApi` (in Order) -- What a member has paid for. Cancelled and unpaid orders do not count.
+* `i.g.c.l.m.MemberApi` (in Member) -- Public member lookup boundary for other application modules.
+|===
