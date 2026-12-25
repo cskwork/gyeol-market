@@ -63,6 +63,22 @@
   color: var(--grey-300);
 }
 
+.card[data-sold-out] .image {
+  opacity: 0.45;
+}
+
+.soldOut {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  padding: 3px var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--ink-900);
+  color: var(--white);
+  font-size: 0.875rem;
+  font-weight: var(--fw-bold);
+}
+
 /* Wishlist heart — top-right */
 .wishlistBtn {
   position: absolute;

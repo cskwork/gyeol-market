@@ -127,9 +127,8 @@ a.itemName:hover {
   gap: var(--space-3);
 }
 
-.cancel {
-  justify-self: center;
-  color: var(--ink-700);
+.correct {
+  margin-top: var(--space-5);
 }
 
 .confirm {

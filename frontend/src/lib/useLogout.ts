@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { apiPost, clearTokens } from './api'
+import { clearCheckoutDraft } from './checkoutDraft'
 
 export function useLogout() {
   const queryClient = useQueryClient()
@@ -12,6 +13,7 @@ export function useLogout() {
     // Leave the member pages first, or they would redirect to the login page.
     navigate('/')
     clearTokens()
+    clearCheckoutDraft()
     queryClient.clear()
   }
 }

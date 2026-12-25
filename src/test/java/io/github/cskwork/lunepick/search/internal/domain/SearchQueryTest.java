@@ -31,6 +31,17 @@ class SearchQueryTest {
     }
 
     @Test
+    void readsEveryWordWithTheCatalogWordsOfTheSameMeaning() {
+        assertThat(SearchQuery.from(" 순한  세안제 ", null, null).terms())
+                .containsExactly(List.of("순한", "예민", "진정", "약산성"), List.of("세안제", "클렌징"));
+        assertThat(SearchQuery.from("민감성 피부", null, null).terms()).hasSize(1);
+        assertThat(SearchQuery.from("피부", null, null).terms()).containsExactly(List.of("피부"));
+        assertThat(SearchQuery.from("밍 시카", null, null).terms()).isEmpty();
+        assertThat(SearchQuery.from("팩", null, null).terms()).containsExactly(List.of("팩", "마스크"));
+        assertThat(SearchQuery.from("", null, null).terms()).isEmpty();
+    }
+
+    @Test
     void includesTreatsSqlWildcardsAsLiteralCharacters() {
         assertThat(SearchQuery.containsPattern("50%_!")).isEqualTo("%50!%!_!!%");
     }

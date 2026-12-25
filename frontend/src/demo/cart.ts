@@ -1,5 +1,5 @@
 // Demo member cart.
-import { findOption } from './catalog'
+import { availableStock, findOption } from './catalog'
 import { created, HttpError, ok, type MemberHandler } from './http'
 import { nextId, type DemoState } from './state'
 
@@ -15,7 +15,7 @@ function cartView(s: DemoState, memberId: number) {
       productName: found.product.name,
       salePrice: unit,
       onSale: true,
-      availableQuantity: null,
+      availableQuantity: availableStock(s, line.optionId),
       quantity: line.quantity,
       lineSubtotal: unit * line.quantity,
       productStatus: 'ON_SALE',

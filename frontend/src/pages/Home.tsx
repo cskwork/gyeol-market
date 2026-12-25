@@ -54,11 +54,14 @@ function CategoryPouch({ category }: { category: CategoryNode }) {
 
   return (
     <li className={styles.pouchItem} style={pouchStyle(category.slug)} data-pouch={pouchName(category.slug)}>
-      <Link to={`/category/${category.id}`} className={styles.pouch}>
-        <span className={styles.pouchName}>{category.name}</span>
-        <span className={styles.pouchCount}>
-          {total === undefined ? '상품 불러오는 중' : `상품 ${total}개`}
-        </span>
+      <div className={styles.pouch}>
+        <Link to={`/category/${category.id}`} className={styles.pouchHead}>
+          <span className={styles.pouchName}>{category.name}</span>
+          <span className={styles.pouchCount}>
+            {total === undefined ? '상품 불러오는 중' : <>상품 {total}개 모두 보기<Icon name="right" size={16} /></>}
+          </span>
+        </Link>
+        <Link to={lead ? `/products/${lead.productId}` : `/category/${category.id}`} className={styles.pouchProduct}>
         <span className={styles.pouchWindow} aria-hidden="true">
           {lead?.thumbnailUrl ? (
             <img src={lead.thumbnailUrl} alt="" className={styles.pouchImg} loading="eager" decoding="async" />
@@ -77,7 +80,8 @@ function CategoryPouch({ category }: { category: CategoryNode }) {
             <Icon name="right" />
           </span>
         </span>
-      </Link>
+        </Link>
+      </div>
     </li>
   )
 }

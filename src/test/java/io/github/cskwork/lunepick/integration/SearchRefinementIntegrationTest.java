@@ -75,6 +75,22 @@ class SearchRefinementIntegrationTest extends EmbeddedDatabase {
     }
 
     @Test
+    void everydayWordsFindTheProductsTheCatalogNamesDifferently() {
+        assertThat(productIds("핸드크림 세트")).containsExactly(12L);
+        assertThat(productIds("세트 핸드크")).containsExactly(12L);
+        assertThat(productIds("세안제")).containsExactly(5L);
+        assertThat(productIds("순한 세안제")).containsExactly(5L);
+        assertThat(productIds("민감성 피부")).containsExactly(3L, 5L);
+        assertThat(productIds("순한 마스카라")).isEmpty();
+    }
+
+    private List<Long> productIds(String keyword) {
+        return search.search(keyword, null, "PRICE_DESC", 20, 0).products().stream()
+                .map(product -> product.productId())
+                .toList();
+    }
+
+    @Test
     void koreanInfixNameMatchesRankAboveDescriptionAndBrandOnlyMatches() {
         document(880001, "로션", "크림");
         document(880002, "선크림", "");

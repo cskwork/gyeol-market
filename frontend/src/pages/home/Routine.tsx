@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { addToCart } from '@/lib/cart'
+import { addToCart, addedMessage, type AddResult } from '@/lib/cart'
 import { pouchStyle } from '@/lib/categories'
 import { useAction } from '@/lib/useAction'
 import { errorMessage } from '@/lib/errors'
@@ -14,13 +14,15 @@ import Toast from '@/components/Toast/Toast'
 import styles from './Routine.module.css'
 
 /** Puts one of each product into the cart, in its first option on sale. */
-async function addRoutine(steps: RoutineStep[]) {
+async function addRoutine(steps: RoutineStep[]): Promise<AddResult[]> {
+  const results: AddResult[] = []
   const products = await Promise.all(steps.map((step) => fetchProductDetail(step.product.productId)))
   for (const product of products) {
     const option = product.options.find((candidate) => candidate.status === 'ON_SALE' && candidate.availableQuantity !== 0)
     if (!option) throw new Error(`${product.productName}은 지금 살 수 없습니다. 빼고 담아주세요.`)
-    await addToCart({ productOptionId: option.optionId, quantity: 1 }, product)
+    results.push(await addToCart({ productOptionId: option.optionId, quantity: 1 }, product, option.availableQuantity))
   }
+  return results
 }
 
 /** The five daytime skincare steps, in order; the shopper drops steps and adds the rest at once. */
@@ -38,7 +40,7 @@ export default function Routine() {
 
   const add = useAction({
     mutationFn: () => addRoutine(chosen),
-    onSuccess: () => show(`${chosen.length}단계를 장바구니에 담았습니다.`, <Link to="/cart">장바구니 보기</Link>),
+    onSuccess: (results) => show(results.every(({ added }) => added > 0) ? `${results.length}단계를 장바구니에 담았습니다.` : addedMessage(results), <Link to="/cart">장바구니 보기</Link>),
     onError: (error) => show(errorMessage(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
   })

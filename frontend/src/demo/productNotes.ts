@@ -1,7 +1,8 @@
 import type { ProductNotes } from '../lib/types'
 
 // Descriptions and buying information of the demo catalog, the same rows as
-// src/main/resources/db/migration/V21__product_notes.sql (mockApi.test.ts compares them).
+// src/main/resources/db/migration/V21__product_notes.sql and V22__skin_notes.sql
+// (mockApi.test.ts compares them).
 
 const notes = (specs: [label: string, body: string][], usage: string[], cautions: string[] = []): ProductNotes => ({
   specs: specs.map(([label, body]) => ({ label, body })),
@@ -27,7 +28,7 @@ export const PRODUCT_TEXTS: Record<number, { description: string; notes: Product
   2: {
     description: '500ml 대용량이라 아침저녁으로 넉넉하게 쓰는 수분 토너입니다. 건조한 피부에 산뜻하게 스며듭니다.',
     notes: notes(
-      [['용량', '500ml'], ['제형', '물처럼 흐르는 토너'], ['쓰는 순서', '세안 후 첫 단계']],
+      [['어울리는 피부', '건조한 피부'], ['용량', '500ml'], ['제형', '물처럼 흐르는 토너'], ['쓰는 순서', '세안 후 첫 단계']],
       [
         '세안 뒤 손이나 화장솜에 덜어 얼굴 결을 따라 바릅니다.',
         '건조한 부위에는 한 번 더 덧바릅니다.',
@@ -38,7 +39,7 @@ export const PRODUCT_TEXTS: Record<number, { description: string; notes: Product
   3: {
     description: '예민한 날에도 부담 없이 바르는 데일리 수분 크림입니다. 병풀(시카)을 모티브로 한 촉촉한 제형입니다.',
     notes: notes(
-      [['용량', '70ml'], ['제형', '도톰하게 발리는 크림'], ['쓰는 순서', '기초 마지막 단계']],
+      [['어울리는 피부', '예민하고 건조한 피부'], ['용량', '70ml'], ['제형', '도톰하게 발리는 크림'], ['쓰는 순서', '기초 마지막 단계']],
       [
         '토너와 세럼 다음에 콩알만큼 덜어 바릅니다.',
         '당기는 부위에는 한 겹 더 바릅니다.',
@@ -51,7 +52,7 @@ export const PRODUCT_TEXTS: Record<number, { description: string; notes: Product
   4: {
     description: '티트리와 시카를 담은 산뜻한 세럼입니다. 번들거림이 신경 쓰이는 피부에 가볍게 바릅니다.',
     notes: notes(
-      [['용량', '30ml'], ['제형', '가볍게 스며드는 세럼'], ['쓰는 순서', '토너 다음, 크림 전']],
+      [['어울리는 피부', '번들거림이 신경 쓰이는 피부'], ['용량', '30ml'], ['제형', '가볍게 스며드는 세럼'], ['쓰는 순서', '토너 다음, 크림 전'], ['주요 성분', '티트리, 시카(병풀)']],
       [
         '토너 다음에 두세 방울을 얼굴 전체에 바릅니다.',
         '번들거리는 부위는 얇게 바르고 크림으로 마무리합니다.',
@@ -64,7 +65,7 @@ export const PRODUCT_TEXTS: Record<number, { description: string; notes: Product
   5: {
     description: '약산성 거품으로 부드럽게 씻어내는 클렌징 폼입니다. 아침 세안에도 쓰기 좋습니다.',
     notes: notes(
-      [['용량', '150ml'], ['제형', '거품으로 쓰는 클렌저'], ['쓰는 순서', '아침과 저녁 세안']],
+      [['어울리는 피부', '세안할 때 자극이 걱정되는 피부 (약산성)'], ['용량', '150ml'], ['제형', '거품으로 쓰는 클렌저'], ['쓰는 순서', '아침과 저녁 세안']],
       [
         '물기가 있는 손에 덜어 충분히 거품을 냅니다.',
         '얼굴에 거품을 굴리듯 문지른 뒤 미지근한 물로 씻어냅니다.',
@@ -78,7 +79,7 @@ export const PRODUCT_TEXTS: Record<number, { description: string; notes: Product
   6: {
     description: '에센스를 넉넉하게 적신 시트 마스크 10매 묶음입니다. 피부가 푸석한 날 집에서 쓰기 좋습니다.',
     notes: notes(
-      [['구성', '10매 (1매씩 개별 포장)'], ['제형', '에센스를 적신 시트'], ['쓰는 순서', '토너 다음']],
+      [['어울리는 피부', '푸석한 피부'], ['구성', '10매 (1매씩 개별 포장)'], ['제형', '에센스를 적신 시트'], ['쓰는 순서', '토너 다음']],
       [
         '토너로 피부결을 정돈한 뒤 시트를 얼굴에 맞춰 붙입니다.',
         '10~20분 뒤 시트를 떼고 남은 에센스를 두드려 흡수시킵니다.',
@@ -166,7 +167,7 @@ export const PRODUCT_TEXTS: Record<number, { description: string; notes: Product
   13: {
     description: '스킨과 로션을 한 번에 바르는 산뜻한 남성 올인원입니다. 세안이나 면도를 마친 뒤 하나만 바르면 됩니다.',
     notes: notes(
-      [['용량', '150ml'], ['제형', '산뜻한 로션'], ['쓰는 순서', '세안 또는 면도 후']],
+      [['어울리는 피부', '세안이나 면도를 마친 남성 피부'], ['용량', '150ml'], ['제형', '산뜻한 로션'], ['쓰는 순서', '세안 또는 면도 후']],
       [
         '세안 뒤 적당량을 덜어 얼굴과 목에 바릅니다.',
         '낮에는 이어서 선크림을 바릅니다.',

@@ -79,8 +79,8 @@ describe('shared backend wire contracts through api.ts', () => {
 
   it.each(Object.entries(fixtures))('%s', async (_name, contract) => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(response(contract)))
-    // A 401 is exposed after one refresh and retry; refresh itself skips retry.
-    const retried = contract.status === 401 && !pathOf(contract).startsWith('/auth/refresh')
+    // A 401 is exposed after one refresh and retry; signing in and refreshing skip both.
+    const retried = contract.status === 401 && !['/auth/login', '/auth/refresh'].includes(pathOf(contract))
     if (retried) {
       setRefreshToken('contract-old-refresh-token')
       fetchMock.mockResolvedValueOnce(response(contract))

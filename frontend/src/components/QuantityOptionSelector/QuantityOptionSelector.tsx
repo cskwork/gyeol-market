@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { ProductOptionSummary } from '@/lib/types'
+import { MAX_QUANTITY } from '@/lib/checkout'
 import { formatKrw } from '@/lib/format'
 import Icon from '@/components/Icon/Icon'
 import QuantityStepper from '@/components/QuantityStepper/QuantityStepper'
@@ -11,6 +12,8 @@ export interface SelectedOption {
   optionPrice: number
   quantity: number
 }
+
+const LOW_STOCK = 5
 
 interface QuantityOptionSelectorProps {
   options: ProductOptionSummary[]
@@ -76,7 +79,7 @@ export default function QuantityOptionSelector({ options, unitPrice, onChange }:
                 >
                   <span className={styles.choiceName}>{opt.optionName}</span>
                   <span className={styles.choicePrice}>{soldOut ? '품절' : formatKrw(unitPrice + opt.optionPrice)}</span>
-                  {!soldOut && opt.availableQuantity !== null && opt.availableQuantity <= 5 && (
+                  {!soldOut && opt.availableQuantity !== null && opt.availableQuantity <= LOW_STOCK && (
                     <span className={styles.choiceStock}>{opt.availableQuantity}개 남음</span>
                   )}
                 </button>
@@ -88,13 +91,17 @@ export default function QuantityOptionSelector({ options, unitPrice, onChange }:
 
       {selected.length > 0 && (
         <ul className={styles.selectedList} aria-label="선택한 옵션">
-          {selected.map((s) => (
+          {selected.map((s) => {
+            const stock = options.find((o) => o.optionId === s.optionId)?.availableQuantity ?? null
+            const max = Math.min(MAX_QUANTITY, stock ?? MAX_QUANTITY)
+            const low = stock !== null && stock <= LOW_STOCK
+            return (
             <li key={s.optionId} className={styles.selectedRow}>
               <span className={styles.selectedName}>{soleOption ? '수량' : s.optionName}</span>
               <QuantityStepper
                 name={s.optionName}
                 value={s.quantity}
-                max={options.find((o) => o.optionId === s.optionId)?.availableQuantity ?? 99}
+                max={max}
                 onChange={(quantity) => updateQty(s.optionId, quantity)}
               />
               <span className={styles.subtotal}>{formatKrw((unitPrice + s.optionPrice) * s.quantity)}</span>
@@ -103,8 +110,12 @@ export default function QuantityOptionSelector({ options, unitPrice, onChange }:
                   <Icon name="close" size={16} />
                 </button>
               )}
+              {(low || s.quantity >= max) && (
+                <p className={styles.limit}>{low ? `${stock}개 남았습니다.` : `한 상품은 ${max}개까지 담을 수 있습니다.`}</p>
+              )}
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </div>

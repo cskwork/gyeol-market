@@ -13,17 +13,34 @@ const ORDER = {
 let order: typeof ORDER
 let cancelResponse: () => Response
 let calls: string[]
+let cart: { cartItemId: number; productOptionId: number; quantity: number }[]
+let productResponse: () => Response
+let couponsFail: boolean
+let cartFails: boolean
 let view: Rendered | undefined
 
 beforeEach(() => {
   setAccessToken('token')
   order = { ...ORDER }
   calls = []
+  cart = []
+  couponsFail = false
+  cartFails = false
+  productResponse = () => envelope({ options: [{ optionId: 4, status: 'ON_SALE' }] })
+  sessionStorage.clear()
   cancelResponse = () => { order.status = 'CANCELLED'; return envelope({ status: 'CANCELLED' }) }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`)
+    if (url === '/api/products/3') return productResponse()
+    if (url.startsWith('/api/cart/items/')) { cart[0].quantity = JSON.parse(String(init?.body)).quantity; return envelope(null) }
     if (url === '/api/orders/O-1') return envelope(order)
     if (url === '/api/payments/cancel') return cancelResponse()
+    if (url === '/api/me/addresses') return envelope([{ id: 5, isDefault: true, ...ORDER.delivery }])
+    if (url === '/api/me/coupons' && order.status !== 'PAID' && couponsFail) return errorEnvelope(503, 'DOWN', '점검')
+    if (url === '/api/me/coupons') return envelope([{ id: 10, status: 'ISSUED' }, { id: 11, status: order.status === 'PAID' ? 'USED' : 'ISSUED' }])
+    if (url === '/api/cart') return envelope({ items: cart, totalItemCount: 0, totalAmount: 0 })
+    if (url === '/api/cart/items' && cartFails) return errorEnvelope(503, 'DOWN', '점검')
+    if (url === '/api/cart/items') return envelope({ cartItemId: 1, quantity: 2 })
     if (url.startsWith('/api/orders?')) {
       const query = new URL(url, 'http://x').searchParams
       const page = Number(query.get('page'))
@@ -69,6 +86,65 @@ describe('OrderDetail', () => {
     expect(byText(page, 'button', '다시 담기')).not.toBeNull()
   })
 
+  it('reopens the order form with the same address, coupon and points', async () => {
+    const page = await open()
+    click(byText(page, 'button', '배송지 고치기'))
+    expect(calls).not.toContain('POST /api/payments/cancel')
+    click(byText(page, 'button', '취소하고 고치기'))
+    await settle(8)
+    expect(calls.indexOf('POST /api/payments/cancel')).toBeLessThan(calls.indexOf('POST /api/cart/items'))
+    expect(page.textContent).toContain('other route /checkout?items=4')
+    expect(JSON.parse(sessionStorage.getItem('lunepick.checkoutDraft.v1')!)).toEqual({
+      addressId: 5, couponId: 11, points: '1000', form: { id: 5, values: { ...ORDER.delivery, addressDetail: '', isDefault: true } },
+    })
+  })
+
+  it('orders the original quantity when the same product is already in the cart', async () => {
+    cart = [{ cartItemId: 9, productOptionId: 4, quantity: 1 }]
+    const page = await open()
+    click(byText(page, 'button', '배송지 고치기'))
+    expect(page.textContent).toContain('장바구니에 있는 같은 상품은 이 주문의 수량으로 바뀝니다')
+    click(byText(page, 'button', '취소하고 고치기'))
+    await settle(8)
+    expect(page.textContent).toContain('other route /checkout?items=4')
+    expect(cart).toEqual([{ cartItemId: 9, productOptionId: 4, quantity: 2 }])
+    expect(calls).not.toContain('POST /api/cart/items')
+  })
+
+  it('keeps the paid order when a product could not be ordered again', async () => {
+    productResponse = () => errorEnvelope(404, 'PRODUCT_NOT_FOUND', '없음')
+    const page = await open()
+    click(byText(page, 'button', '배송지 고치기'))
+    click(byText(page, 'button', '취소하고 고치기'))
+    await settle(8)
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('더 이상 팔지 않는 상품이 있어 다시 주문할 수 없습니다: 크림')
+    expect(calls).not.toContain('POST /api/payments/cancel')
+  })
+
+  it('still opens the order form when the coupons cannot be read after cancelling', async () => {
+    couponsFail = true
+    const page = await open()
+    click(byText(page, 'button', '배송지 고치기'))
+    click(byText(page, 'button', '취소하고 고치기'))
+    await settle(8)
+    expect(page.textContent).toContain('other route /checkout?items=4')
+    expect(JSON.parse(sessionStorage.getItem('lunepick.checkoutDraft.v1')!)).toMatchObject({ addressId: 5, couponId: null, points: '1000' })
+  })
+
+  it('explains how to go on when the cart fails after cancelling', async () => {
+    cartFails = true
+    const page = await open()
+    click(byText(page, 'button', '배송지 고치기'))
+    click(byText(page, 'button', '취소하고 고치기'))
+    await settle(8)
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('상품을 장바구니에 모두 담지 못해')
+    expect(JSON.parse(sessionStorage.getItem('lunepick.checkoutDraft.v1')!)).toMatchObject({ addressId: 5, couponId: 11 })
+    cartFails = false
+    click(byText(page, 'button', '같은 상품 다시 담기'))
+    await settle()
+    expect(page.textContent).toContain('other route /cart')
+  })
+
   it('keeps the order and shows the reason when the server refuses', async () => {
     cancelResponse = () => errorEnvelope(502, 'PAYMENT_CANCEL_REJECTED', '결제사가 취소를 거절했습니다. 주문은 그대로 유지됩니다.')
     const page = await open()
@@ -96,9 +172,9 @@ describe('OrderHistory', () => {
   it('filters by a status the backend knows', async () => {
     view = renderRoute(<OrderHistory />, { path: '/orders' })
     await settle()
-    click(byText(view.container, 'button', '주문 취소'))
+    click(byText(view.container, 'button', '취소 완료'))
     await settle()
     expect(calls.at(-1)).toBe('GET /api/orders?status=CANCELLED&page=0&size=10')
-    expect(view.container.textContent).toContain('주문 취소 상태인 주문이 없습니다')
+    expect(view.container.textContent).toContain('취소 완료 상태인 주문이 없습니다')
   })
 })

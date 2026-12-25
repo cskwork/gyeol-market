@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiGet, getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from './api'
+import { apiGet, apiPost, getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from './api'
 import { envelope, errorEnvelope } from '@/testing/render'
 
 // A reload with a bad access token fires several requests at once; each comes
@@ -69,4 +69,13 @@ describe('token refresh is single-flight', () => {
     await expect(categories).resolves.toEqual({ url: '/api/categories' })
     expect(refreshCalls).toBe(1)
   })
+})
+
+it('says that the password is wrong instead of announcing an expired session', async () => {
+  localStorage.clear()
+  const fetchMock = vi.fn(async () => errorEnvelope(401, 'INVALID_CREDENTIALS', '이메일 또는 비밀번호가 올바르지 않습니다.'))
+  vi.stubGlobal('fetch', fetchMock)
+  await expect(apiPost('/auth/login', {})).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS', message: '이메일 또는 비밀번호가 올바르지 않습니다.' })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  vi.unstubAllGlobals()
 })

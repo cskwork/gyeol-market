@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { addToCart, fetchCart } from '@/lib/cart'
+import { addToCart, addedMessage, fetchCart, type AddResult } from '@/lib/cart'
 import { pouchStyle } from '@/lib/categories'
 import { checkoutPath } from '@/lib/checkout'
 import { useAction } from '@/lib/useAction'
@@ -27,13 +27,21 @@ import ProductNotes from './product/ProductNotes'
 import ProductReviews from './product/ProductReviews'
 import styles from './ProductDetail.module.css'
 
+/** The first row of the product information; also shown next to the price. */
+const SKIN_LABEL = '어울리는 피부'
+
 function useBuying(product: Product, selected: SelectedOption[]) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { toast, show } = useToast()
 
   const add = async () => {
-    for (const { optionId, quantity } of selected) await addToCart({ productOptionId: optionId, quantity }, product)
+    const results: AddResult[] = []
+    for (const { optionId, quantity } of selected) {
+      const available = product.options.find((option) => option.optionId === optionId)?.availableQuantity
+      results.push(await addToCart({ productOptionId: optionId, quantity }, product, available))
+    }
+    return results
   }
   // Some options may be in the cart even when a later one failed.
   const onSettled = () => queryClient.invalidateQueries({ queryKey: ['cart'] })
@@ -41,7 +49,7 @@ function useBuying(product: Product, selected: SelectedOption[]) {
 
   const cart = useAction({
     mutationFn: add,
-    onSuccess: () => show('장바구니에 담았습니다.', <Link to="/cart">장바구니 보기</Link>),
+    onSuccess: (results) => show(addedMessage(results), <Link to="/cart">장바구니 보기</Link>),
     onError,
     onSettled,
   })
@@ -49,6 +57,10 @@ function useBuying(product: Product, selected: SelectedOption[]) {
     mutationFn: async () => {
       const ids = selected.map((option) => option.optionId)
       const before = await fetchCart()
+      // Back from the order form and pressing again: the same choice is in the cart, not a second one.
+      const same = selected.every(({ optionId, quantity }) =>
+        before.items.some((item) => item.productOptionId === optionId && item.quantity === quantity))
+      if (same) return checkoutPath(ids)
       await add()
       // An option that was already in the cart now has a higher quantity: show it before paying.
       return before.items.some((item) => ids.includes(item.productOptionId)) ? '/cart' : checkoutPath(ids)
@@ -112,13 +124,15 @@ function ProductView({ product }: { product: Product }) {
   const category = product.categories[0]
   const total = selected.reduce((sum, option) => sum + (product.salePrice + option.optionPrice) * option.quantity, 0)
   const forSale = product.options.some((option) => option.status === 'ON_SALE' && option.availableQuantity !== 0)
+  const soldOut = !forSale && product.options.some((option) => option.status === 'SOLD_OUT' || option.availableQuantity === 0)
+  const skin = product.notes?.specs.find((spec) => spec.label === SKIN_LABEL)?.body
   const images = product.images.toSorted((a, b) => a.sortOrder - b.sortOrder).map(({ url }) => ({ url, alt: product.productName }))
 
   const buyButtons = (
     <>
       <button type="button" className="btn btn--outline" onClick={handleCart} disabled={busy || !forSale}>장바구니 담기</button>
       <button type="button" className="btn btn--primary" onClick={buyNow} disabled={busy || !forSale} aria-busy={busy}>
-        {busy ? '담는 중' : '바로 구매'}
+        {soldOut ? '품절' : busy ? '담는 중' : '바로 구매'}
       </button>
     </>
   )
@@ -148,12 +162,18 @@ function ProductView({ product }: { product: Product }) {
             </a>
           )}
           {product.description && <p className={styles.description}>{product.description}</p>}
+          {skin && <p className={styles.skin}><strong>{SKIN_LABEL}</strong><span>{skin}</span></p>}
           <PriceDisplay size="lg" salePrice={product.salePrice} originalPrice={product.originalPrice} discountRate={product.discountRate} />
 
           <div className={styles.buy}>
             {forSale
               ? <QuantityOptionSelector options={product.options} unitPrice={product.salePrice} onChange={setSelected} />
-              : <p className="form-error">지금은 살 수 없는 상품입니다.</p>}
+              : (
+                <div className={styles.soldOut} role="status">
+                  <strong>{soldOut ? '품절된 상품입니다' : '지금은 살 수 없는 상품입니다'}</strong>
+                  {category && <Link to={`/category/${category.categoryId}`} className="text-link">{category.categoryName} 다른 상품 보기<Icon name="right" size={16} /></Link>}
+                </div>
+                )}
             {selected.length > 0 && (
               <p className={styles.total}><span>총 상품 금액</span><strong>{formatKrw(total)}</strong></p>
             )}

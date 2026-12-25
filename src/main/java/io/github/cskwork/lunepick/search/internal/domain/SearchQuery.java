@@ -1,6 +1,7 @@
 package io.github.cskwork.lunepick.search.internal.domain;
 
 import io.github.cskwork.lunepick.shared.ApiException;
+import java.util.List;
 import java.util.Locale;
 
 public record SearchQuery(String keyword, Long categoryId, String orderBy) {
@@ -22,6 +23,11 @@ public record SearchQuery(String keyword, Long categoryId, String orderBy) {
                 keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT),
                 positiveId(categoryId, "Category ID"),
                 orderBy);
+    }
+
+    /** Words that must all match, each with its catalog synonyms; empty: only the phrase counts. */
+    public List<List<String>> terms() {
+        return SearchWords.terms(keyword);
     }
 
     public static Long positiveId(String value, String parameter) {

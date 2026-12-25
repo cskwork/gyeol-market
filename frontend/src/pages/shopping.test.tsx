@@ -151,8 +151,14 @@ describe('Buying from the product page', () => {
   })
 
   it('shows the cart first when the option was already in it', async () => {
-    cart = [line(30)]
+    cart = [line(30, 2)]
     expect((await buy()).textContent).toContain('other route /cart')
+  })
+
+  it('does not order twice as many after going back and pressing again', async () => {
+    cart = [line(30)]
+    expect((await buy()).textContent).toContain('other route /checkout?items=30')
+    expect(calls.filter((call) => call.request === 'POST /cart/items')).toEqual([])
   })
 })
 

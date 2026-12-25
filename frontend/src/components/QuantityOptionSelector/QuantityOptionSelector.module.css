@@ -96,3 +96,10 @@
 .removeBtn:hover {
   color: var(--ink-900);
 }
+
+.limit {
+  flex-basis: 100%;
+  color: var(--ink-700);
+  font-size: 0.9375rem;
+  font-weight: var(--fw-semibold);
+}

@@ -74,12 +74,14 @@ async function unwrap<T>(res: Response): Promise<ApiResponse<T>> {
   return envelope
 }
 
+const SESSIONLESS = ['/auth/login', '/auth/signup', '/auth/refresh']
+
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
   const sentToken = getAccessToken()
   const res = await send(path, opts)
   // On 401: join or start a single shared refresh, then retry the original request once.
-  // Skip for /auth/refresh itself to prevent infinite loops.
-  if (res.status === 401 && !path.startsWith('/auth/refresh')) {
+  // Requests without a session keep their own 401: a wrong password is not an expired sign-in.
+  if (res.status === 401 && !SESSIONLESS.includes(path)) {
     // A failed refresh has already cleared the tokens; let the UI redirect.
     if (!(await refreshAfter401(sentToken))) throw new ApiError('인증이 만료되었습니다. 다시 로그인해주세요.', 401)
     return unwrap<T>(await send(path, opts))

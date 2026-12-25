@@ -1,5 +1,5 @@
 // Demo-mode catalog fixtures: the same rows as V2__catalog_seed.sql, V6 coupons and
-// V21__product_notes.sql, so the static demo shows the catalog of a fresh local backend.
+// V21/V22 product notes, so the static demo shows the catalog of a fresh local backend.
 import { PRODUCT_TEXTS } from './productNotes'
 
 export interface DemoCategory {
@@ -91,6 +91,15 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     createdOrder: i + 2,
   })),
 ]
+
+/**
+ * Finite stock by option id, so the demo shows a sold-out and an almost sold-out product.
+ * The seed itself leaves every option unlimited.
+ */
+export const DEMO_STOCK: Record<number, number> = {
+  9: 3, // 소프트 매트 립 틴트 로즈
+  12: 0, // 퍼퓸 바디워시 피그
+}
 
 // V6 demo coupons, issued to the demo member on first login.
 export const DEMO_COUPONS = [

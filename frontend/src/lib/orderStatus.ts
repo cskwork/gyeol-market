@@ -17,7 +17,7 @@ const STATUS: Record<OrderStatus, StatusInfo> = {
   },
   PAID: { label: '결제 완료', tone: 'active' },
   FAILED: { label: '결제 실패', tone: 'ended', notice: '결제가 승인되지 않아 주문이 끝났습니다. 상품을 다시 담아 주문할 수 있습니다.' },
-  CANCELLED: { label: '주문 취소', tone: 'ended', notice: '취소된 주문입니다. 이 주문에 사용한 쿠폰과 포인트는 모두 돌려드렸습니다.' },
+  CANCELLED: { label: '취소 완료', tone: 'ended', notice: '취소된 주문입니다. 사용한 쿠폰이나 포인트가 있으면 모두 돌려드렸습니다.' },
 }
 
 export const ORDER_STATUSES = Object.keys(STATUS) as OrderStatus[]

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearTokens, setAccessToken } from './api'
-import { addToCart, fetchCart, fetchCartCount, removeCartItem, updateCartItemQty } from './cart'
+import { addToCart, addedMessage, fetchCart, fetchCartCount, removeCartItem, updateCartItemQty } from './cart'
 import { addLine, readGuestLines, rejectedGuestLines } from './guestCart'
 import { reorder } from './useReorder'
 import { envelope, errorEnvelope } from '@/testing/render'
@@ -121,16 +121,39 @@ describe('signing in with a visitor cart', () => {
   })
 })
 
+describe('the most one cart can hold', () => {
+  it('adds only what still fits and says so', async () => {
+    const first = await addToCart({ productOptionId: 1, quantity: 98 }, SUN)
+    expect(addedMessage([first])).toBe('장바구니에 담았습니다.')
+    const second = await addToCart({ productOptionId: 1, quantity: 98 }, SUN)
+    expect(addedMessage([second])).toBe('1개만 담았습니다. 한 상품은 99개까지 담을 수 있습니다.')
+    const third = await addToCart({ productOptionId: 1, quantity: 1 }, SUN)
+    expect(addedMessage([third])).toBe('더 담지 못했습니다. 한 상품은 99개까지 담을 수 있습니다.')
+    expect(readGuestLines()[0].quantity).toBe(99)
+    expect(await addToCart({ productOptionId: 4, quantity: 5 }, CREAM, 3)).toEqual({ added: 3, asked: 5, limit: 3 })
+  })
+
+  it('reads a member cart first and sends nothing when it is full', async () => {
+    setAccessToken('member')
+    serve(() => envelope({ items: [{ productOptionId: 1, quantity: 99, availableQuantity: null }] }))
+    expect((await addToCart({ productOptionId: 1, quantity: 2 }, SUN)).added).toBe(0)
+    expect(requests).toEqual(['GET /api/cart'])
+  })
+})
+
 describe('reorder', () => {
   it('skips products that are no longer sold and stops on other failures', async () => {
     setAccessToken('member')
     const item = { id: 1, optionName: '기본', unitPrice: 1, quantity: 2, totalAmount: 2, productId: 1 }
-    serve((_method, _url, body) => (body.productOptionId === 2 ? errorEnvelope(404, 'X', '없음') : envelope({})))
+    serve((method, _url, body) => (method === 'GET' ? envelope({ items: [] }) : body.productOptionId === 2 ? errorEnvelope(404, 'X', '없음') : envelope({})))
     expect(await reorder([
       { ...item, productName: '가', productOptionId: 1 },
       { ...item, productName: '나', productOptionId: 2 },
       { ...item, productName: '다', productOptionId: null },
-    ])).toEqual({ added: 1, unavailable: ['나', '다'] })
+    ])).toEqual({ added: 1, unavailable: ['나', '다'], short: [] })
+    serve(() => envelope({ items: [{ productOptionId: 1, quantity: 98, availableQuantity: null }] }))
+    expect(await reorder([{ ...item, productName: '가', productOptionId: 1 }]))
+      .toEqual({ added: 1, unavailable: [], short: [{ added: 1, asked: 2, limit: 99 }] })
     serve(() => errorEnvelope(500, 'X', '오류'))
     await expect(reorder([{ ...item, productName: '가', productOptionId: 1 }])).rejects.toThrow('오류')
   })

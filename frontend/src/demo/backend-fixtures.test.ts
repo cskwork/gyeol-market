@@ -25,7 +25,7 @@ const serverOnly = {
 // They must not silently count as backend parity or fabricate customer reviews.
 const demoDifferences: Record<string, { reference: string; reason: string; body?: Record<string, unknown> }> = {
   'error-validation': { reference: 'signup', reason: 'Demo signup does not run Bean Validation.' },
-  'error-insufficient-stock': { reference: 'order-create', reason: 'Demo seed inventory is unlimited.' },
+  'error-insufficient-stock': { reference: 'order-create', reason: 'Demo inventory of the ordered option is unlimited.' },
   'error-idempotency-conflict': { reference: 'order-create', reason: 'Demo replays an existing key without a payload fingerprint.' },
   'error-rate-limited': { reference: 'order-create', reason: 'Demo has no server-side rate limiter.' },
   'error-invalid-order-state': {
@@ -74,12 +74,6 @@ function expectShape(actual: unknown, reference: unknown, path = 'body'): void {
     expect(actual, path).toBeTypeOf('object')
     expect(actual, path).not.toBeNull()
     for (const [key, value] of Object.entries(reference as JsonObject)) {
-      // Backend product lists add inStock; pages do not consume it and demo
-      // inventory is unlimited. Keep every other product-list field required.
-      if (key === 'inStock' && /^body\.data\[\d+\]$/.test(path) && 'productId' in (reference as JsonObject)) {
-        expect(value, `${path}.${key}`).toBeTypeOf('boolean')
-        continue
-      }
       expect(actual, `${path}.${key}`).toHaveProperty(key)
       expectShape((actual as JsonObject)[key], value, `${path}.${key}`)
     }

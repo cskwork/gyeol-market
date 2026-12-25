@@ -5,6 +5,7 @@ import io.github.cskwork.lunepick.catalog.CatalogApi.SearchProduct;
 import io.github.cskwork.lunepick.search.SearchApi.SearchResult;
 import io.github.cskwork.lunepick.search.internal.application.SearchStore;
 import io.github.cskwork.lunepick.search.internal.domain.SearchQuery;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -15,12 +16,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class JdbcSearchStore implements SearchStore {
-    private static final String CONTAINS =
-            """
-      (lower(product_name) LIKE :pattern ESCAPE '!'
-       OR lower(description) LIKE :pattern ESCAPE '!'
-       OR lower(brand_name) LIKE :pattern ESCAPE '!')
-      """;
     private final JdbcClient jdbc;
 
     JdbcSearchStore(JdbcClient jdbc) {
@@ -66,7 +61,6 @@ class JdbcSearchStore implements SearchStore {
         if (query.keyword().isEmpty()) {
             source = "SELECT *, 0::real AS relevance FROM search_documents";
         } else {
-            String pattern = SearchQuery.containsPattern(query.keyword());
             // FTS handles independent terms across fields. Trigram-indexed literal matching
             // also keeps Korean infix and punctuation queries useful without a language plugin.
             // Name similarity gives Korean compounds relevance even when no whole FTS token
@@ -77,9 +71,10 @@ class JdbcSearchStore implements SearchStore {
                             + " + similarity(lower(product_name), :keyword) AS relevance"
                             + " FROM search_documents WHERE search_vector @@"
                             + " plainto_tsquery('simple', :keyword) OR "
-                            + CONTAINS;
+                            + contains("pattern")
+                            + everyTerm(query, args);
             args.put("keyword", query.keyword());
-            args.put("pattern", pattern);
+            args.put("pattern", SearchQuery.containsPattern(query.keyword()));
         }
         String category = "";
         if (query.categoryId() != null) {
@@ -93,6 +88,31 @@ class JdbcSearchStore implements SearchStore {
                         + category
                         + ")",
                 args);
+    }
+
+    /** Each word matches by itself or by a word of the same meaning, in any order and field. */
+    private static String everyTerm(SearchQuery query, Map<String, Object> args) {
+        if (query.terms().isEmpty()) return "";
+        List<String> conditions = new ArrayList<>();
+        for (List<String> term : query.terms()) {
+            List<String> variants = new ArrayList<>();
+            for (String word : term) {
+                String name = "word" + args.size();
+                args.put(name, SearchQuery.containsPattern(word));
+                variants.add(contains(name));
+            }
+            conditions.add("(" + String.join(" OR ", variants) + ")");
+        }
+        return " OR (" + String.join(" AND ", conditions) + ")";
+    }
+
+    private static String contains(String parameter) {
+        return """
+        (lower(product_name) LIKE :%1$s ESCAPE '!'
+         OR lower(description) LIKE :%1$s ESCAPE '!'
+         OR lower(brand_name) LIKE :%1$s ESCAPE '!')
+        """
+                .formatted(parameter);
     }
 
     public List<String> autocomplete(String prefix, int size) {

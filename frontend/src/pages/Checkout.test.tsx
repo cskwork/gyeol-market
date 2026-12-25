@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Checkout from './Checkout'
 import { setAccessToken } from '@/lib/api'
+import { claimCheckoutDraft, EMPTY_DRAFT, readCheckoutDraft } from '@/lib/checkoutDraft'
 import { insufficientPointsMessage } from '@/lib/orders'
 import { byText, changeValue, click, envelope, errorEnvelope, renderRoute, settle, type Rendered } from '@/testing/render'
 
@@ -21,15 +22,28 @@ const ADDRESS = { id: 5, recipientName: '홍길동', phone: '010-0000-0000', zip
 
 let orderResponse: () => Response
 let orderBodies: unknown[]
+let addresses: typeof ADDRESS[]
+let savedAddresses: { request: string; body: any }[]
 
 beforeEach(() => {
   setAccessToken('token')
   orderBodies = []
+  addresses = [ADDRESS]
+  savedAddresses = []
+  sessionStorage.clear()
   orderResponse = () => errorEnvelope(500, 'INTERNAL', 'unexpected')
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     if (method === 'GET' && url === '/api/cart') return envelope(CART)
-    if (method === 'GET' && url === '/api/me/addresses') return envelope([ADDRESS])
+    if (method === 'GET' && url === '/api/me/addresses') return envelope(addresses)
+    if (url.startsWith('/api/me/addresses')) {
+      const body = JSON.parse(String(init?.body))
+      savedAddresses.push({ request: `${method} ${url}`, body })
+      if (method === 'PATCH' && !addresses.some((other) => url.endsWith(`/${other.id}`))) return errorEnvelope(404, 'ADDRESS_NOT_FOUND', '배송지를 찾을 수 없습니다.')
+      const saved = { ...ADDRESS, ...body, id: Number(/\d+$/.exec(url)?.[0] ?? 6) }
+      addresses = [...addresses.filter((other) => other.id !== saved.id), saved]
+      return envelope(saved)
+    }
     if (method === 'GET' && url === '/api/me/summary') return envelope({ pointBalance: 5000, usableCouponCount: 2, totalOrderCount: 0, gradeName: 'BRONZE' })
     if (method === 'GET' && url === '/api/me/coupons') return envelope(COUPONS)
     if (method === 'POST' && url === '/api/orders') {
@@ -88,6 +102,118 @@ describe('Checkout coupons', () => {
     click(byText(view.container, 'ul[aria-label="쿠폰 선택"] button', '신규 회원 3000원 쿠폰'))
     expect(summaryText(view)).toContain('쿠폰 할인-3,000원')
     expect(summaryText(view)).toContain('총 결제 금액16,800원')
+  })
+})
+
+const field = (v: Rendered, label: string) => {
+  const target = byText<HTMLLabelElement>(v.container, 'label', label)
+  return v.container.querySelector<HTMLInputElement>(`#${CSS.escape(target?.htmlFor ?? '')}`)
+}
+
+describe('Checkout address', () => {
+  it('keeps the typed address, the coupon and the points when the shopper leaves and returns', async () => {
+    addresses = []
+    view = await openCheckout()
+    changeValue(field(view, '받는 사람'), '박샘플')
+    changeValue(field(view, '우편번호'), '04524')
+    click(byText(view.container, 'button', '쿠폰 선택'))
+    click(byText(view.container, 'ul[aria-label="쿠폰 선택"] button', '신규 회원 3000원 쿠폰'))
+    changeValue(view.container.querySelector<HTMLInputElement>('input[aria-label="사용할 포인트 금액"]'), '1000')
+    view.unmount()
+
+    view = await openCheckout()
+    expect(field(view, '받는 사람')?.value).toBe('박샘플')
+    expect(field(view, '우편번호')?.value).toBe('04524')
+    expect(summaryText(view)).toContain('총 결제 금액15,800원')
+  })
+
+  it('saves the first address with the order, once, even when the order fails', async () => {
+    addresses = []
+    view = await openCheckout()
+    const order = () => byText(view!.container, 'aside button', '결제하기')
+    click(order())
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('받는 사람 이름을 입력해주세요.')
+    changeValue(field(view, '받는 사람'), '박샘플')
+    changeValue(field(view, '휴대전화'), '01000000000')
+    changeValue(field(view, '우편번호'), 'abc')
+    changeValue(field(view, '주소'), '샘플시 예시로 1')
+    click(order())
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('우편번호는 숫자 5자리로 입력해주세요.')
+    expect(savedAddresses).toEqual([])
+
+    changeValue(field(view, '우편번호'), '04524')
+    const button = order()
+    click(button)
+    click(button)
+    await settle()
+    expect(savedAddresses).toHaveLength(1)
+    expect(orderBodies).toEqual([expect.objectContaining({ deliveryAddressId: 6 })])
+    click(order())
+    await settle()
+    expect(savedAddresses).toHaveLength(1)
+    expect(orderBodies).toHaveLength(2)
+  })
+
+  it('opens an older address with a bad postcode for correction instead of ordering to it', async () => {
+    addresses = [{ ...ADDRESS, zipcode: 'abc' }]
+    view = await openCheckout()
+    click(byText(view.container, 'aside button', '결제하기'))
+    await settle()
+    expect(orderBodies).toEqual([])
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toContain('숫자 5자리')
+    changeValue(field(view, '우편번호'), '06236')
+    click(byText(view.container, 'aside button', '결제하기'))
+    await settle()
+    expect(savedAddresses[0]).toMatchObject({ request: 'PATCH /api/me/addresses/5', body: { zipcode: '06236' } })
+    expect(orderBodies).toEqual([expect.objectContaining({ deliveryAddressId: 5 })])
+  })
+
+  const correcting = (id: number) => sessionStorage.setItem('lunepick.checkoutDraft.v1', JSON.stringify({
+    addressId: id, couponId: null, points: '',
+    form: { id, values: { recipientName: '박샘플', phone: '010-0000-0000', zipcode: '04524', addressMain: '샘플시 예시로 1', addressDetail: '', isDefault: false } },
+  }))
+
+  it.each([['no address', []], ['another address', [ADDRESS]]])('orders to an address deleted while it was being corrected, with %s left', async (_, left) => {
+    addresses = left
+    correcting(77)
+    view = await openCheckout()
+    expect(field(view, '받는 사람')?.value).toBe('박샘플')
+    click(byText(view.container, 'aside button', '결제하기'))
+    await settle()
+    expect(savedAddresses).toEqual([{ request: 'POST /api/me/addresses', body: expect.objectContaining({ zipcode: '04524' }) }])
+    expect(orderBodies).toEqual([expect.objectContaining({ deliveryAddressId: 6 })])
+  })
+
+  it('can order again after the address was deleted in another tab', async () => {
+    correcting(5)
+    view = await openCheckout()
+    addresses = []
+    click(byText(view.container, 'aside button', '결제하기'))
+    await settle()
+    expect(view.container.textContent).toContain('배송지를 찾을 수 없습니다')
+    expect(field(view, '받는 사람')?.value).toBe('박샘플')
+    click(byText(view.container, 'aside button', '결제하기'))
+    await settle()
+    expect(orderBodies).toEqual([expect.objectContaining({ deliveryAddressId: 6 })])
+  })
+
+  it('keeps the draft for the member who signs in again, not for someone else', () => {
+    claimCheckoutDraft('a@example.com')
+    correcting(5)
+    claimCheckoutDraft('A@example.com ')
+    expect(readCheckoutDraft().form?.values.recipientName).toBe('박샘플')
+    claimCheckoutDraft('b@example.com')
+    expect(readCheckoutDraft()).toEqual(EMPTY_DRAFT)
+  })
+
+  it('tells when the chosen coupon no longer fits, and ignores damaged drafts', async () => {
+    sessionStorage.setItem('lunepick.checkoutDraft.v1', JSON.stringify({ couponId: 99, points: '5x', form: { values: 3 } }))
+    view = await openCheckout()
+    expect(view.container.textContent).toContain('골랐던 쿠폰은 이 주문에 쓸 수 없어 뺐습니다')
+    view.unmount()
+    sessionStorage.setItem('lunepick.checkoutDraft.v1', '{')
+    view = await openCheckout()
+    expect(summaryText(view)).toContain('총 결제 금액19,800원')
   })
 })
 
