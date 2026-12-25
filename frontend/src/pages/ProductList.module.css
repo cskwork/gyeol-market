@@ -16,6 +16,41 @@
   gap: var(--space-4);
 }
 
+/* Phones: one row of categories that scrolls sideways, so products start higher. */
+@media (max-width: 767px) {
+  .controls > nav {
+    min-width: 0;
+    width: calc(100% + var(--page-gutter) * 2);
+    margin-inline: calc(var(--page-gutter) * -1);
+    padding-inline: var(--page-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .controls > nav ul {
+    flex-wrap: nowrap;
+    width: max-content;
+  }
+}
+
+.nothing {
+  max-width: 60ch;
+}
+
+.nothing strong {
+  display: block;
+  font-size: 1.125rem;
+}
+
+.instead {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.instead h2 {
+  font-size: 1.25rem;
+}
+
 /* The header carries the search field from tablet width up. */
 .search {
   display: block;

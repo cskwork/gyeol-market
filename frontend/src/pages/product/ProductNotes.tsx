@@ -1,3 +1,4 @@
+import { IS_DEMO } from '@/lib/demo'
 import { CAUTION_SOURCE, COMMON_CAUTIONS } from '@/lib/cautions'
 import type { ProductDetail } from '@/lib/types'
 import styles from './ProductNotes.module.css'
@@ -15,6 +16,7 @@ export default function ProductNotes({ product }: { product: ProductDetail }) {
         <dl className={styles.specs}>
           {rows.map(({ label, body }) => <div key={label}><dt>{label}</dt><dd>{body}</dd></div>)}
         </dl>
+        {IS_DEMO && <p className={styles.source}>데모용 가상 상품이라 전성분표는 없습니다.</p>}
       </section>
       {usage.length > 0 && (
         <section aria-labelledby="usage-title">

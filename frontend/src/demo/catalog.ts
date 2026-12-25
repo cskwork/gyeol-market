@@ -1,8 +1,9 @@
 // Demo catalog and search: the same shapes and sort rules as the backend's
 // catalog and search modules.
-import { DEMO_BRANDS, DEMO_CATEGORIES, DEMO_POPULAR_KEYWORDS, DEMO_PRODUCTS, type DemoProduct } from './fixtures'
+import { DEMO_BRANDS, DEMO_CATEGORIES, DEMO_POPULAR_KEYWORDS, DEMO_PRODUCTS, DEMO_STOCK, type DemoProduct } from './fixtures'
 import { HttpError, ok, page, type PublicHandler } from './http'
 import { PRODUCT_TEXTS } from './productNotes'
+import { matchScore } from './searchWords'
 import type { DemoState } from './state'
 
 function discountRate(p: DemoProduct): number {
@@ -20,7 +21,16 @@ export function listItem(s: DemoState, p: DemoProduct) {
     discountRate: discountRate(p),
     thumbnailUrl: p.images[0] ?? null,
     ...ratingOf(s, p.id),
+    inStock: p.options.some((o) => availableStock(s, o.id) !== 0),
   }
+}
+
+/** What is left of an option after the paid orders; null means unlimited. A cancelled order gives its stock back. */
+export function availableStock(s: DemoState, optionId: number): number | null {
+  if (!(optionId in DEMO_STOCK)) return null
+  const sold = s.orders.filter((order) => order.status === 'PAID').flatMap((order) => order.items)
+    .reduce((sum, item) => (item.optionId === optionId ? sum + item.quantity : sum), 0)
+  return Math.max(0, DEMO_STOCK[optionId] - sold)
 }
 
 function detail(s: DemoState, p: DemoProduct) {
@@ -33,7 +43,7 @@ function detail(s: DemoState, p: DemoProduct) {
       optionName: o.name,
       optionPrice: o.price,
       status: 'ON_SALE',
-      availableQuantity: null,
+      availableQuantity: availableStock(s, o.id),
     })),
     images: p.images.map((url, i) => ({ imageId: p.id * 10 + i, url, sortOrder: i + 1, isThumbnail: i === 0 })),
     notes: PRODUCT_TEXTS[p.id].notes,
@@ -115,20 +125,20 @@ export const catalog: PublicHandler = ({ state: s, method, path, query: q }) => 
   }
 
   if (method === 'GET' && path === '/search/products') {
-    const kw = (q.get('keyword') ?? '').trim().toLowerCase()
+    const kw = q.get('keyword') ?? ''
+    const score = (p: DemoProduct) => matchScore(kw, [p.name, p.description, DEMO_BRANDS[p.brandId]?.name ?? ''])
     const cat = q.get('categoryId')
-    let list = DEMO_PRODUCTS.filter((p) =>
-      !kw || [p.name, p.description, DEMO_BRANDS[p.brandId]?.name ?? ''].some((t) => t.toLowerCase().includes(kw)),
-    )
+    let list = kw.trim() ? DEMO_PRODUCTS.filter((p) => score(p) > 0) : DEMO_PRODUCTS
     if (cat) list = list.filter((p) => p.categoryIds.includes(Number(cat)))
     const sort = q.get('sort')
-    return page(sortProducts(s, list, sort === 'RELEVANCE' ? 'ID' : sort).map((p) => listItem(s, p)), q)
+    const sorted = sort === 'RELEVANCE' ? [...list].sort((a, b) => score(b) - score(a) || a.id - b.id) : sortProducts(s, list, sort)
+    return page(sorted.map((p) => listItem(s, p)), q)
   }
   if (method === 'GET' && path === '/search/autocomplete') {
     const prefix = (q.get('prefix') ?? '').trim()
     const size = Number(q.get('size') ?? 10) || 10
     const suggestions = prefix
-      ? DEMO_PRODUCTS.map((p) => p.name).filter((n) => n.includes(prefix)).slice(0, size)
+      ? DEMO_PRODUCTS.map((p) => p.name).filter((n) => matchScore(prefix, [n]) > 0).slice(0, size)
       : []
     return ok({ suggestions })
   }

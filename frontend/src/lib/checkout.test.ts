@@ -34,7 +34,7 @@ describe('lineProblem', () => {
 
   it('explains a sold-out line and a line above the stock', () => {
     expect(lineProblem(line(1, { onSale: false }))).toContain('살 수 없는')
-    expect(lineProblem(line(1, { availableQuantity: 0 }))).toContain('살 수 없는')
+    expect(lineProblem(line(1, { availableQuantity: 0 }))).toContain('품절')
     expect(lineProblem(line(1, { availableQuantity: 1 }))).toContain('1개')
   })
 })

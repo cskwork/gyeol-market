@@ -42,6 +42,8 @@ export interface ProductListItem {
   thumbnailUrl: string | null
   rating: number
   reviewCount: number
+  /** False when every option is sold out; the wish list leaves it out. */
+  inStock?: boolean
 }
 
 // GET /api/products/{id} -> ProductDtos.PublicDetailResponse

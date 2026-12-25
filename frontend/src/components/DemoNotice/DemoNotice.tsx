@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { clearTokens } from '@/lib/api'
 import { resetDemoState } from '@/demo/mockApi'
+import { clearCheckoutDraft } from '@/lib/checkoutDraft'
 import { clearGuestCart } from '@/lib/guestCart'
 import styles from './DemoNotice.module.css'
 
@@ -13,6 +14,7 @@ export default function DemoNotice() {
   const handleReset = () => {
     resetDemoState()
     clearGuestCart()
+    clearCheckoutDraft()
     clearTokens()
     queryClient.clear()
     window.location.assign(import.meta.env.BASE_URL)

@@ -18,8 +18,9 @@ export function fetchAddresses(signal?: AbortSignal): Promise<AddressResponse[]>
   return apiGet<AddressResponse[]>('/me/addresses', signal)
 }
 
-export function createAddress(body: CreateAddressRequest): Promise<AddressResponse> {
-  return apiPost<AddressResponse>('/me/addresses', body)
+/** Adds an address, or changes the one with this id. */
+export function saveAddress(id: number | null, body: CreateAddressRequest): Promise<AddressResponse> {
+  return id === null ? apiPost<AddressResponse>('/me/addresses', body) : updateAddress(id, body)
 }
 
 export function updateAddress(id: number, body: CreateAddressRequest): Promise<AddressResponse> {

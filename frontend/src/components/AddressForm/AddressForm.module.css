@@ -3,6 +3,44 @@
   gap: var(--space-5);
 }
 
+.sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--pouch-marigold) 16%, var(--white));
+  font-size: 0.9375rem;
+}
+
+.sample strong {
+  display: block;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.lookup {
+  display: inline-flex;
+  align-items: center;
+  /* A 44px target without pushing the field away from its label. */
+  min-height: var(--touch-target);
+  margin-block: calc((var(--touch-target) - 1.5rem) / -2);
+  color: var(--action);
+  font-size: 0.875rem;
+  font-weight: var(--fw-semibold);
+}
+
+.lookup:hover {
+  text-decoration: underline;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -12,6 +50,8 @@
 @media (min-width: 640px) {
   .form {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    /* A message under one field must not stretch its neighbour. */
+    align-items: start;
   }
 
   .recipientName,

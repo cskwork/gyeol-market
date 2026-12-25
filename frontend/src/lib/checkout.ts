@@ -3,11 +3,12 @@ import type { CartItem } from './types'
 // Which cart lines an order covers. The choice travels in the address
 // (/checkout?items=4,7), so it survives signing in and reloading.
 
-const MAX_QUANTITY = 99
+export const MAX_QUANTITY = 99
 
 /** Why a line cannot be ordered as it is, or null when it can. */
 export function lineProblem(item: CartItem): string | null {
-  if (!item.onSale || item.availableQuantity === 0) return '지금은 살 수 없는 상품입니다.'
+  if (!item.onSale) return '지금은 살 수 없는 상품입니다.'
+  if (item.availableQuantity === 0) return '품절된 상품입니다.'
   if (item.availableQuantity !== null && item.quantity > item.availableQuantity) {
     return `남은 수량이 ${item.availableQuantity}개입니다. 수량을 줄여주세요.`
   }

@@ -72,7 +72,9 @@ Responses use `{success,data?,meta?,error?}`. Absent envelope fields are omitted
 | order (4) | POST/GET `/api/orders`; GET `/api/orders/{orderNo}`; GET `/api/me/summary` |
 | payment (2) | POST `/api/payments/confirm`, `/api/payments/cancel` |
 
-The storefront keeps a visitor's cart in the browser and moves it with POST `/api/cart/items` after sign-in. There are no guest staging tables, so `/api/cart/merge` returns zero merged items. Cart quantity PATCH sets an absolute quantity in one owner-qualified UPDATE. Address creation handles the default address atomically.
+The storefront keeps a visitor's cart in the browser and moves it with POST `/api/cart/items` after sign-in. There are no guest staging tables, so `/api/cart/merge` returns zero merged items. Cart quantity PATCH sets an absolute quantity in one owner-qualified UPDATE. Address creation handles the default address atomically and accepts a postcode of five digits or none.
+
+Product search matches the full-text index, the literal phrase, or every word of the keyword in any order and field. `SearchWords` adds the catalog's words for everyday ones (세안제 → 클렌징) and drops words that say nothing about a product. The demo holds the same table in `frontend/src/demo/searchWords.ts`; a frontend test compares them.
 
 The normal frontend build is served at `/app/`. Non-asset deep links resolve to the built entry point; missing assets stay 404. The development server proxies `/api` and `/images` using `VITE_API_PROXY_TARGET`. The standalone demo build includes its seed images and requires no backend.
 

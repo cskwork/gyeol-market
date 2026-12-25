@@ -1,5 +1,5 @@
 // Demo checkout, mock payment, cancellation and order history.
-import { findOption } from './catalog'
+import { availableStock, findOption } from './catalog'
 import { DEFAULT_SHIPPING_FEE, DEMO_COUPONS, DEMO_PRODUCTS, FREE_SHIPPING_THRESHOLD } from './fixtures'
 import { HttpError, ok, page, type MemberHandler, type Result } from './http'
 import { nextId, type DemoMember, type DemoOrder, type DemoOrderItem, type DemoState } from './state'
@@ -80,6 +80,7 @@ function createOrder(s: DemoState, m: DemoMember, body: Record<string, unknown>,
     }
     const found = findOption(ri.productOptionId)
     if (!found) throw new HttpError(404, 'PRODUCT_NOT_FOUND', '상품을 찾을 수 없습니다.')
+    if (ri.quantity > (availableStock(s, ri.productOptionId) ?? Infinity)) throw new HttpError(409, 'INSUFFICIENT_STOCK', '상품 재고가 부족합니다.')
     const unit = found.product.salePrice + found.option.price
     return { id: nextId(s), productName: found.product.name, optionName: found.option.name, unitPrice: unit, quantity: ri.quantity, totalAmount: unit * ri.quantity, optionId: found.option.id }
   })

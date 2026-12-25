@@ -9,12 +9,14 @@ import styles from './ProductCard.module.css'
 export default function ProductCard({ product }: { product: ProductListItem }) {
   const { wished, toggle, isPending, isError } = useWishlistToggle(product.productId)
 
+  const soldOut = product.inStock === false
+
   return (
-    <article className={styles.card}>
+    <article className={styles.card} data-sold-out={soldOut || undefined}>
       <Link
         to={`/products/${product.productId}`}
         className={styles.link}
-        aria-label={`${product.brandName ? product.brandName + ' ' : ''}${product.productName} 상품 상세 보기`}
+        aria-label={`${product.brandName ? product.brandName + ' ' : ''}${product.productName} 상품 상세 보기${soldOut ? ', 품절' : ''}`}
       >
         <div className={styles.imageWrap}>
           {product.thumbnailUrl ? (
@@ -30,7 +32,7 @@ export default function ProductCard({ product }: { product: ProductListItem }) {
               <Icon name="bag" size={36} />
             </div>
           )}
-
+          {soldOut && <span className={styles.soldOut}>품절</span>}
         </div>
 
         <div className={styles.info}>

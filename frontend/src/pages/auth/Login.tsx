@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiPost, setAccessToken, setRefreshToken } from '@/lib/api'
+import { claimCheckoutDraft } from '@/lib/checkoutDraft'
 import { guestItemCount } from '@/lib/guestCart'
 import { usePageTitle } from '@/lib/usePageTitle'
 import type { LoginRequest, LoginResponse } from '@/lib/types'
@@ -43,6 +44,14 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [waitingItems] = useState(guestItemCount)
 
+  const isDemoAccount = email === DEMO_ACCOUNT.email && password === DEMO_ACCOUNT.password
+  const fillDemoAccount = () => {
+    setEmail(DEMO_ACCOUNT.email)
+    setPassword(DEMO_ACCOUNT.password)
+    setErrors({})
+    setGlobalError(null)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setGlobalError(null)
@@ -62,6 +71,7 @@ export default function Login() {
       } satisfies LoginRequest)
       setAccessToken(res.accessToken)
       setRefreshToken(res.refreshToken)
+      claimCheckoutDraft(email)
 
       // The next cart read moves the visitor's cart into the member cart.
       queryClient.removeQueries({ queryKey: ['cart'] })
@@ -83,7 +93,9 @@ export default function Login() {
       {signedUp && !globalError && <p className={styles.note} role="status">회원가입이 완료되었습니다. 로그인해주세요.</p>}
       {IS_DEMO && !signedUpEmail && (
         <p className={styles.note}>
-          데모 계정이 입력되어 있습니다. 그대로 로그인하거나 아무 이메일로 새로 시작할 수 있습니다.
+          {isDemoAccount
+            ? '데모 계정이 입력되어 있습니다. 그대로 로그인하거나 아무 이메일로 새로 시작할 수 있습니다.'
+            : <>아무 이메일로 새로 시작하거나 데모 계정을 쓸 수 있습니다. <button type="button" className="text-link" onClick={fillDemoAccount}>데모 계정으로 채우기</button></>}
         </p>
       )}
 

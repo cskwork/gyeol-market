@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressError, normalizeAddress } from './address'
+import { addressError, normalizeAddress, SAMPLE_ADDRESS } from './address'
 import { ApiError } from './api'
 import { errorMessage } from './errors'
 import { bestCoupon, type MemberCoupon } from './pricing'
@@ -15,6 +15,14 @@ describe('address', () => {
     expect(addressError({ ...ADDRESS, recipientName: '  ' })).toEqual({ field: 'recipientName', message: '받는 사람 이름을 입력해주세요.' })
     expect(addressError({ ...ADDRESS, recipientName: '가'.repeat(101) })?.message).toBe('받는 사람 이름을 100자 이내로 입력해주세요.')
     expect(addressError(normalizeAddress({ ...ADDRESS, phone: '123' }))?.field).toBe('phone')
+  })
+
+  it.each(['abc', '1234', '123456', '135-080'])('refuses the postcode %s', (zipcode) => {
+    expect(addressError({ ...ADDRESS, zipcode })).toEqual({ field: 'zipcode', message: '우편번호는 숫자 5자리로 입력해주세요.' })
+  })
+
+  it('offers a sample address that passes its own check', () => {
+    expect(addressError({ ...SAMPLE_ADDRESS, isDefault: false })).toBeNull()
   })
 })
 

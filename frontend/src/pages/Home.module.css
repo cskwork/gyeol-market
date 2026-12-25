@@ -137,7 +137,7 @@
 .pouch {
   position: relative;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr;
   gap: var(--space-3);
   /* F-6: fit the image, captions and 44px action on a short 320px viewport. */
   height: clamp(450px, 58vh, 520px);
@@ -182,8 +182,29 @@
   transform: translateY(-4px) rotate(-0.6deg);
 }
 
-.pouch:focus-visible {
-  outline-offset: 4px;
+.pouchHead {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.pouchProduct {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pouchHead:hover .pouchCount,
+.pouchProduct:hover .pouchLead {
+  text-decoration: underline;
+}
+
+/* The pouch is masked, so the focus ring stays inside it. */
+.pouchHead:focus-visible,
+.pouchProduct:focus-visible {
+  outline-color: var(--pouch-ink);
+  outline-offset: -2px;
 }
 
 .pouchName {
@@ -200,7 +221,9 @@
 }
 
 .pouchCount {
-  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: 3px var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--white);
@@ -272,7 +295,7 @@
   transition: transform var(--dur-base) var(--ease-out);
 }
 
-.pouch:hover .pouchGo {
+.pouchProduct:hover .pouchGo {
   transform: translateX(3px);
 }
 

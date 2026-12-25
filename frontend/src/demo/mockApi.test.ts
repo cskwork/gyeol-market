@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { demoFetch, resetDemoState } from './mockApi'
 import { PRODUCT_TEXTS } from './productNotes'
+import { FILLER, SAME_MEANING } from './searchWords'
 import { DEMO_ACCOUNT, DEMO_BRANDS, DEMO_CATEGORIES, DEMO_PRODUCTS } from './fixtures'
 
 type Envelope<T = any> = { success: boolean; data?: T; meta?: { page: number; size: number; total: number }; error?: { code: string } }
@@ -28,7 +29,7 @@ describe('demo fixtures stay in sync with the Flyway seed', () => {
     readFileSync(resolve(process.cwd(), '../src/main/resources/db/migration', name), 'utf8')
 
   const seed = migration('V2__catalog_seed.sql')
-  const notes = migration('V21__product_notes.sql')
+  const notes = migration('V21__product_notes.sql') + migration('V22__skin_notes.sql')
   const values = (table: string) => {
     const match = seed.match(new RegExp(`INSERT INTO ${table} \\([^;]+?VALUES([\\s\\S]+?);`))
     expect(match, `seed table ${table}`).not.toBeNull()
@@ -57,6 +58,7 @@ describe('demo fixtures stay in sync with the Flyway seed', () => {
 
   it('has the same buying information as the product_note rows', () => {
     const rows = [...notes.matchAll(/\((\d+), '(SPEC|USAGE|CAUTION)', (\d+), (?:NULL|'([^']+)'), '([^']+)'\)/g)]
+      .toSorted((a, b) => Number(a[3]) - Number(b[3]))
     expect(rows.length).toBeGreaterThan(60)
     const bodies = (id: number, kind: string) => rows.filter((row) => Number(row[1]) === id && row[2] === kind).map((row) => row[5])
     for (const { id } of DEMO_PRODUCTS) {
@@ -110,6 +112,41 @@ describe('demo mock API', () => {
     expect(env.data.map((p: { productName: string }) => p.productName)).toEqual(['키즈 매일 선크림 SPF50+ PA++++'])
   })
 
+  it.each([
+    ['핸드크림 세트', [12]], ['세트 핸드크림', [12]], ['핸드크림세트', [12]], ['딸 선물', [12]], ['딸 핸드크림', [12]], ['선물', [12]],
+    ['세안제', [5]], ['순한 세안제', [5]], ['민감성', [3, 5]], ['민감성 피부', [3, 5]], ['밍 시카', [3]], ['팩', [6]], ['constructor', []], ['없는상품', []],
+  ])('finds products for the everyday words %s', async (keyword, ids) => {
+    const { env } = await call('GET', `/search/products?sort=RELEVANCE&keyword=${encodeURIComponent(keyword)}`)
+    expect(env.data.map((p: { productId: number }) => p.productId)).toEqual(ids)
+  })
+
+  it('knows the same everyday words as the backend', () => {
+    const java = readFileSync(resolve(process.cwd(), '../src/main/java/io/github/cskwork/lunepick/search/internal/domain/SearchWords.java'), 'utf8')
+    const strings = (text: string) => [...text.matchAll(/"([^"]+)"/g)].map((match) => match[1])
+    const entries = [...java.matchAll(/Map\.entry\("([^"]+)", List\.of\(([^)]*)\)\)/g)].map((match) => [match[1], strings(match[2])])
+    expect(Object.fromEntries(entries)).toEqual(SAME_MEANING)
+    expect(strings(java.match(/FILLER =\s*Set\.of\(([^)]*)\)/)![1])).toEqual(FILLER)
+  })
+
+  it('sells an option only as long as it is in stock and gives it back when cancelled', async () => {
+    const auth = await login()
+    const stock = async () => (await call('GET', '/products/8')).env.data
+    const listed = async (id: number) => (await call('GET', '/products')).env.data.find((p: { productId: number }) => p.productId === id).inStock
+    expect((await stock()).options[0].availableQuantity).toBe(3)
+    expect([await listed(8), await listed(11), await listed(3)]).toEqual([true, false, true])
+
+    const addr = await call('POST', '/me/addresses', { recipientName: '샘플', phone: '010-0000-0000', zipcode: '04524', addressMain: '샘플 주소', isDefault: true }, auth)
+    const order = (quantity: number, key: string) =>
+      call('POST', '/orders', { items: [{ productOptionId: 9, quantity }], deliveryAddressId: addr.env.data.id }, { ...auth, 'Idempotency-Key': key })
+    expect((await order(4, 'too-many')).env.error?.code).toBe('INSUFFICIENT_STOCK')
+    const { orderNo, paymentKey, amount } = (await order(3, 'all')).env.data
+    await call('POST', '/payments/confirm', { orderNo, paymentKey: String(paymentKey), amount }, auth)
+    expect((await stock()).inStock).toBe(false)
+    expect((await order(1, 'late')).status).toBe(409)
+    await call('POST', '/payments/cancel', { orderNo }, auth)
+    expect((await stock()).options[0].availableQuantity).toBe(3)
+  })
+
   it('rejects member endpoints without a token', async () => {
     const { status, env } = await call('GET', '/cart')
     expect(status).toBe(401)
@@ -161,7 +198,7 @@ describe('demo mock API', () => {
 
   it('charges shipping below the free-shipping threshold and enforces coupon minimums', async () => {
     const auth = await login()
-    const addr = await call('POST', '/me/addresses', { recipientName: '홍길동', phone: '010-0000-0000', zipcode: '1', addressMain: 'x', isDefault: true }, auth)
+    const addr = await call('POST', '/me/addresses', { recipientName: '홍길동', phone: '010-0000-0000', zipcode: '04524', addressMain: 'x', isDefault: true }, auth)
     const coupons = await call('GET', '/me/coupons', undefined, auth)
     const pct = coupons.env.data.find((c: { discountType: string }) => c.discountType === 'PERCENTAGE')
     const items = [{ productOptionId: 13, quantity: 1 }] // 핸드크림 8,900
@@ -178,6 +215,7 @@ describe('demo mock API', () => {
     const address = { recipientName: ' 샘플 회원 ', phone: '01012345678', zipcode: ' 04524 ', addressMain: ' 서울시 중구 ', isDefault: true }
     expect((await call('POST', '/me/addresses', { ...address, recipientName: '   ' }, auth)).status).toBe(400)
     expect((await call('POST', '/me/addresses', { ...address, phone: '123' }, auth)).status).toBe(400)
+    expect((await call('POST', '/me/addresses', { ...address, zipcode: 'abc' }, auth)).status).toBe(400)
     expect((await call('POST', '/me/addresses', { ...address, addressMain: 'x'.repeat(256) }, auth)).status).toBe(400)
     expect((await call('GET', '/me/addresses', undefined, auth)).env.data).toHaveLength(0)
     const saved = await call('POST', '/me/addresses', address, auth)

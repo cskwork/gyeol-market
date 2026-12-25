@@ -87,6 +87,20 @@ class AddressControllerTest {
                                                 + "가".repeat(101)
                                                 + "\",\"phone\":\"01012345678\",\"zipcode\":\"12345\",\"addressMain\":\"주소\"}"))
                 .andExpect(status().isBadRequest());
+        for (String zipcode : new String[] {"abc", "1234", "135-080"}) {
+            mvc.perform(
+                            post("/api/me/addresses")
+                                    .with(jwt())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            "{\"recipientName\":\"수령인\",\"phone\":\"01012345678\",\"zipcode\":\""
+                                                    + zipcode
+                                                    + "\",\"addressMain\":\"주소\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            jsonPath("$.error.fieldErrors[0].message")
+                                    .value("우편번호는 숫자 5자리로 입력해주세요."));
+        }
         verifyNoInteractions(addresses);
     }
 }
