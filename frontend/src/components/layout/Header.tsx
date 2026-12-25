@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getAccessToken, clearTokens, apiPost } from '@/lib/api'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { getAccessToken } from '@/lib/api'
 import { useCategoryTree, pouchStyle, type CategoryNode } from '@/lib/categories'
 import { fetchCartCount } from '@/lib/cart'
+import { useLogout } from '@/lib/useLogout'
+import Icon from '@/components/Icon/Icon'
+import SearchBox from '@/components/SearchBox/SearchBox'
 import styles from './Header.module.css'
 
 interface NavCategory {
@@ -25,15 +28,13 @@ function toNavCategories(nodes: CategoryNode[]): NavCategory[] {
 
 export default function Header() {
   const location = useLocation()
-  const navigate = useNavigate()
+  const logout = useLogout()
   const isLoggedIn = Boolean(getAccessToken())
 
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [searchValue, setSearchValue] = useState('')
   const drawerRef = useRef<HTMLDialogElement>(null)
   const hamburgerRef = useRef<HTMLButtonElement>(null)
 
-  const queryClient = useQueryClient()
   const { data: categoryTree } = useCategoryTree()
 
   const { data: cartCount = 0 } = useQuery({
@@ -44,26 +45,6 @@ export default function Header() {
   })
 
   const categories = toNavCategories(categoryTree?.categories ?? [])
-
-  // Clear both tokens and every cached member query, then stay inside the SPA.
-  const handleLogout = async () => {
-    // Revoke the server-side refresh tokens first; a failure (e.g. already expired)
-    // must not keep the user signed in locally.
-    await apiPost('/auth/logout').catch(() => undefined)
-    clearTokens()
-    queryClient.clear()
-    setDrawerOpen(false)
-    navigate('/')
-  }
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const keyword = searchValue.trim()
-    if (keyword) {
-      navigate(`/search?keyword=${encodeURIComponent(keyword)}`)
-      setDrawerOpen(false)
-    }
-  }
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false)
@@ -122,27 +103,7 @@ export default function Header() {
 
           {/* Search — desktop */}
           <div className={styles.searchWrap}>
-            <form
-              className={styles.searchForm}
-              role="search"
-              aria-label="상품 검색"
-              onSubmit={handleSearchSubmit}
-            >
-              <input
-                type="search"
-                className={styles.searchInput}
-                placeholder="브랜드, 상품, 성분을 검색해보세요"
-                aria-label="검색어 입력"
-                value={searchValue}
-                onChange={(e) => setSearchValue(e.target.value)}
-              />
-              <button type="submit" className={styles.searchBtn} aria-label="검색">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-              </button>
-            </form>
+            <SearchBox />
           </div>
 
           {/* Actions — desktop */}
@@ -150,13 +111,10 @@ export default function Header() {
             {isLoggedIn ? (
               <>
                 <Link to="/mypage" className={styles.iconBtn} aria-label="마이페이지">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
+                  <Icon name="user" size={20} />
                   <span className={styles.iconBtnLabel}>마이</span>
                 </Link>
-                <button type="button" className={styles.iconBtn} onClick={handleLogout} aria-label="로그아웃">
+                <button type="button" className={styles.iconBtn} onClick={() => void logout()} aria-label="로그아웃">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                     <polyline points="16 17 21 12 16 7" />
@@ -177,11 +135,7 @@ export default function Header() {
             )}
             <Link to="/cart" className={`${styles.iconBtn} ${styles.cartAction}`} aria-label={cartCount > 0 ? `장바구니 ${cartCount}개` : '장바구니'}>
               <span className={styles.iconBtnInner}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-                  <line x1="3" y1="6" x2="21" y2="6" />
-                  <path d="M16 10a4 4 0 0 1-8 0" />
-                </svg>
+                <Icon name="bag" size={20} />
                 {cartCount > 0 && (
                   <span className={styles.cartBadge} aria-hidden="true">
                     {cartCount > 99 ? '99+' : cartCount}
@@ -191,19 +145,14 @@ export default function Header() {
               <span className={styles.iconBtnLabel}>장바구니</span>
             </Link>
             <Link to="/wishlist" className={styles.iconBtn} aria-label="찜">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
+              <Icon name="heart" size={20} />
               <span className={styles.iconBtnLabel}>찜</span>
             </Link>
           </nav>
 
           {/* Search entry — mobile (the desktop search field is hidden below 768px) */}
           <Link to="/search" className={styles.mobileSearch} aria-label="상품 검색">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+            <Icon name="search" size={22} />
           </Link>
 
           {/* Hamburger — mobile */}
@@ -217,10 +166,7 @@ export default function Header() {
             onClick={() => setDrawerOpen((prev) => !prev)}
           >
             {drawerOpen ? (
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <Icon name="close" size={22} />
             ) : (
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <line x1="3" y1="6" x2="21" y2="6" />
@@ -234,12 +180,15 @@ export default function Header() {
         {/* Category nav — desktop */}
         <nav className={styles.catNav} aria-label="카테고리 메뉴">
           <div className={styles.catNavInner}>
+            <div className={styles.catItem}>
+              <NavLink to="/search" className={styles.catLink}>전체 상품</NavLink>
+            </div>
             {categories.map((cat) => (
               <div key={cat.id} className={styles.catItem} style={pouchStyle(cat.slug)}>
-                <Link to={`/category/${cat.id}`} className={styles.catLink}>
+                <NavLink to={`/category/${cat.id}`} className={styles.catLink}>
                   <span className={styles.catSwatch} aria-hidden="true" />
                   {cat.label}
-                </Link>
+                </NavLink>
                 {cat.subs.length > 0 && (
                   <div className={styles.mega} role="menu" aria-label={`${cat.label} 하위 메뉴`}>
                     {cat.subs.map((sub) => (
@@ -281,36 +230,13 @@ export default function Header() {
             aria-label="메뉴 닫기"
             onClick={closeDrawer}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <Icon name="close" size={20} />
           </button>
         </div>
 
         {/* Drawer search */}
         <div className={styles.drawerSearch}>
-          <form
-            role="search"
-            aria-label="상품 검색"
-            onSubmit={handleSearchSubmit}
-            className={styles.drawerSearchForm}
-          >
-            <input
-              type="search"
-              className={styles.drawerSearchInput}
-              placeholder="검색어를 입력하세요"
-              aria-label="검색어 입력"
-              value={searchValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-            />
-            <button type="submit" className={styles.drawerSearchBtn} aria-label="검색">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </button>
-          </form>
+          <SearchBox onSearch={() => setDrawerOpen(false)} />
         </div>
 
         {/* Drawer categories */}
@@ -318,7 +244,8 @@ export default function Header() {
           <p className={styles.drawerSectionLabel}>카테고리</p>
           {categories.map((cat) => (
             <div key={cat.id} className={styles.drawerCatGroup}>
-              <Link to={`/category/${cat.id}`} className={styles.drawerCatLink}>
+              <Link to={`/category/${cat.id}`} className={styles.drawerCatLink} style={pouchStyle(cat.slug)}>
+                <span className={styles.catSwatch} aria-hidden="true" />
                 {cat.label}
               </Link>
               {cat.subs.length > 0 && (
@@ -341,8 +268,11 @@ export default function Header() {
             <>
               <Link to="/mypage" className={styles.drawerMemberLink}>마이페이지</Link>
               <Link to="/orders" className={styles.drawerMemberLink}>주문 내역</Link>
-              <Link to="/wishlist" className={styles.drawerMemberLink}>찜 목록</Link>
-              <button type="button" className={styles.drawerMemberLink} onClick={handleLogout}>
+              <Link to="/mypage/reviews" className={styles.drawerMemberLink}>내 리뷰</Link>
+              <Link to="/wishlist" className={styles.drawerMemberLink}>찜한 상품</Link>
+              <Link to="/mypage/coupons" className={styles.drawerMemberLink}>쿠폰</Link>
+              <Link to="/mypage/addresses" className={styles.drawerMemberLink}>배송지</Link>
+              <button type="button" className={styles.drawerMemberLink} onClick={() => void logout()}>
                 로그아웃
               </button>
             </>
@@ -374,23 +304,15 @@ export default function Header() {
           <span className={styles.tabLabel}>카테고리</span>
         </Link>
         <Link to="/search" className={`${styles.tabItem} ${isTab('/search') ? styles.active : ''}`} aria-label="검색">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
+          <Icon name="search" size={22} />
           <span className={styles.tabLabel}>검색</span>
         </Link>
         <Link to="/wishlist" className={`${styles.tabItem} ${isTab('/wishlist') ? styles.active : ''}`} aria-label="찜">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill={isTab('/wishlist') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-          </svg>
+          <Icon name="heart" size={22} filled={isTab('/wishlist')} />
           <span className={styles.tabLabel}>찜</span>
         </Link>
-        <Link to="/mypage" className={`${styles.tabItem} ${isTab('/mypage') ? styles.active : ''}`} aria-label="마이">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
+        <Link to="/mypage" className={`${styles.tabItem} ${location.pathname.startsWith('/mypage') || location.pathname.startsWith('/orders') ? styles.active : ''}`} aria-label="마이">
+          <Icon name="user" size={22} />
           <span className={styles.tabLabel}>마이</span>
         </Link>
       </nav>

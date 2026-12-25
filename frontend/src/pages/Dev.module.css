@@ -37,8 +37,7 @@
   letter-spacing: -0.02em;
   padding: var(--space-2) var(--space-4);
   background: var(--grey-100);
-  border-left: 3px solid var(--action);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-sm);
 }
 
 .sectionBody {

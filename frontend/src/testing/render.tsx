@@ -2,7 +2,7 @@
 // with React's act() and drive controlled inputs the way a browser would.
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -29,6 +29,12 @@ export function render(ui: ReactNode): Rendered {
   }
 }
 
+/** Shows where a navigation went. */
+function OtherRoute() {
+  const { pathname, search } = useLocation()
+  return <p>other route {pathname}{search}</p>
+}
+
 /** Renders `element` at `path` inside a router and a fresh, retry-free query client. */
 export function renderRoute(element: ReactNode, { path = '/', route = path }: { path?: string; route?: string } = {}): Rendered {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -37,7 +43,7 @@ export function renderRoute(element: ReactNode, { path = '/', route = path }: { 
       <MemoryRouter initialEntries={[route]}>
         <Routes>
           <Route path={path} element={element} />
-          <Route path="*" element={<p>other route</p>} />
+          <Route path="*" element={<OtherRoute />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -60,10 +66,10 @@ export function click(el: Element | null): void {
   })
 }
 
-/** Sets a controlled input/select value through the native setter so React sees the change. */
-export function changeValue(el: HTMLInputElement | HTMLSelectElement | null, value: string): void {
+/** Sets a controlled field value through the native setter so React sees the change. */
+export function changeValue(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null, value: string): void {
   if (!el) throw new Error('input not found')
-  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+  const proto = Object.getPrototypeOf(el) as object
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
   act(() => {
     el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))

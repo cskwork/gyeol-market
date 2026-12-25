@@ -1,15 +1,14 @@
 .page {
-  padding: var(--space-7) var(--space-5) var(--space-12);
+  padding-block: var(--space-6) var(--space-12);
 }
 
-@media (min-width: 768px) {
-  .page {
-    padding-inline: var(--space-8);
-  }
+.back {
+  margin-left: calc(var(--space-2) * -1);
 }
 
 .header {
   display: grid;
+  justify-items: start;
   gap: var(--space-3);
   margin-bottom: var(--space-7);
 }
@@ -22,20 +21,15 @@
 }
 
 .heading {
-  font-size: 1.375rem;
-  font-weight: var(--fw-bold);
-  color: var(--ink-900);
-}
-
-@media (min-width: 768px) {
-  .heading {
-    font-size: 1.625rem;
-  }
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+  font-weight: var(--fw-regular);
+  line-height: 1.2;
 }
 
 .meta {
-  font-size: 0.875rem;
   color: var(--grey-500);
+  font-size: 0.9375rem;
 }
 
 .orderNo {
@@ -46,15 +40,10 @@
 
 .notice {
   max-width: 70ch;
-  font-size: 0.9375rem;
   color: var(--ink-700);
 }
 
-.layout {
-  display: grid;
-  gap: var(--space-6);
-}
-
+.layout,
 .main,
 .side {
   display: grid;
@@ -66,48 +55,20 @@
 @media (min-width: 900px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 340px;
-    gap: var(--space-8);
+    gap: var(--space-7);
     align-items: start;
   }
 
   .side {
     position: sticky;
-    top: calc(var(--gnb-height-desktop) + var(--space-10));
+    top: calc(var(--gnb-height-desktop) + 68px);
   }
 }
 
-.panel,
-.receipt {
-  padding: var(--space-6);
-  background: var(--white);
-  border-radius: var(--radius-lg);
-}
-
-/* The receipt is torn off the same crimped pouch strip as the product cards. */
-.receipt {
-  position: relative;
-  margin-top: 5px;
-  border-radius: 3px 3px var(--radius-lg) var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-
-.receipt::before {
-  content: '';
-  position: absolute;
-  inset: -5px 0 auto;
-  height: 6px;
-  background: radial-gradient(circle at 5px 6px, var(--white) 4.5px, transparent 5px) 0 0 / 10px 6px repeat-x;
-  pointer-events: none;
-}
-
 .sectionTitle {
-  margin-bottom: var(--space-5);
-  font-size: 1rem;
-  font-weight: var(--fw-bold);
-  color: var(--ink-900);
+  margin-bottom: var(--space-4);
 }
 
-/* Items */
 .item {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;
@@ -121,27 +82,15 @@
   padding-bottom: 0;
 }
 
-.thumb {
-  aspect-ratio: 1;
-  border-radius: var(--radius-md);
-  background: var(--foil);
-  overflow: hidden;
-}
-
-.thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .itemMeta {
   display: grid;
-  gap: var(--space-2);
+  justify-items: start;
+  gap: var(--space-1);
 }
 
 .itemName {
-  font-weight: var(--fw-medium);
-  color: var(--ink-900);
+  font-weight: var(--fw-semibold);
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
@@ -150,130 +99,37 @@ a.itemName:hover {
 }
 
 .itemOption {
-  font-size: 0.875rem;
   color: var(--grey-500);
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
 .itemPrice {
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   white-space: nowrap;
-}
-
-@media (max-width: 479px) {
-  .item {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: var(--space-2) var(--space-4);
-  }
-
-  .thumb {
-    grid-row: span 2;
-  }
 }
 
 .delivery {
   display: grid;
   gap: var(--space-2);
-  font-style: normal;
-  font-size: 0.9375rem;
   color: var(--ink-700);
+  font-size: 0.9375rem;
+  font-style: normal;
   overflow-wrap: anywhere;
 }
 
-/* Receipt */
-.priceList {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.priceList > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-  font-size: 0.9375rem;
-}
-
-.priceList dt {
-  color: var(--grey-500);
-}
-
-.discount {
-  color: var(--sale-red);
-}
-
-.priceList .total {
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--grey-300);
-  font-weight: var(--fw-bold);
-}
-
-.total dt {
+.delivery strong {
   color: var(--ink-900);
 }
 
-.total dd {
-  font-size: 1.25rem;
-}
-
-/* Actions */
 .actions {
   display: grid;
   gap: var(--space-3);
 }
 
-.primaryBtn,
-.secondaryBtn,
-.dangerBtn,
-.cancelBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-md);
-  font-size: 0.9375rem;
-  font-weight: var(--fw-semibold);
-  transition: background var(--dur-base), border-color var(--dur-base);
-}
-
-.primaryBtn {
-  background: var(--action);
-  color: var(--white);
-}
-
-.primaryBtn:hover:not(:disabled) {
-  background: var(--action-strong);
-}
-
-.secondaryBtn {
-  border: 1px solid var(--grey-300);
-  background: var(--white);
-  color: var(--ink-900);
-}
-
-.secondaryBtn:hover:not(:disabled) {
-  border-color: var(--action);
-}
-
-.dangerBtn {
-  background: var(--ink-900);
-  color: var(--white);
-}
-
-.dangerBtn:hover:not(:disabled) {
-  background: var(--ink-700);
-}
-
-.cancelBtn {
+.cancel {
+  justify-self: center;
   color: var(--ink-700);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.actions button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 .confirm {
@@ -283,14 +139,12 @@ a.itemName:hover {
   border: 1px solid var(--grey-300);
   border-radius: var(--radius-lg);
   background: var(--white);
-  font-size: 0.875rem;
-  color: var(--ink-700);
+  font-size: 0.9375rem;
 }
 
 .confirmTitle {
   font-size: 1rem;
   font-weight: var(--fw-bold);
-  color: var(--ink-900);
 }
 
 .confirmActions {
@@ -303,29 +157,13 @@ a.itemName:hover {
   padding-inline: var(--space-3);
 }
 
-.actionError {
-  font-size: 0.875rem;
-  color: var(--sale-red);
-}
-
 .reorderResult {
-  font-size: 0.875rem;
-  color: var(--ink-700);
+  font-size: 0.9375rem;
 }
 
-.actionError a,
-.reorderResult a {
+.actions p a {
   color: var(--action);
   text-decoration: underline;
-}
-
-.textLink {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: var(--touch-target);
-  color: var(--action);
-  font-size: 0.875rem;
 }
 
 .skeleton {

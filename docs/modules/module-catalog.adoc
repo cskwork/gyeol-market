@@ -6,5 +6,6 @@
 |_Services_
 
 * `i.g.c.l.c.CatalogApi` (via `i.g.c.l.c.internal.application.CatalogService`)
+* `i.g.c.l.c.CatalogReviewApi` (via `i.g.c.l.c.internal.application.ReviewStoreService` -- Every write publishes ProductChanged, because search sorts by rating too.)
 * `i.g.c.l.c.CatalogStockApi` (via `i.g.c.l.c.internal.application.StockService`)
 |===

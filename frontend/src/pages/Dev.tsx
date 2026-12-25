@@ -7,7 +7,7 @@ import { useState } from 'react'
 import ProductCard from '@/components/ProductCard/ProductCard'
 import RatingStars from '@/components/RatingStars/RatingStars'
 import PriceDisplay from '@/components/PriceDisplay/PriceDisplay'
-import CouponChip from '@/components/CouponChip/CouponChip'
+import CouponTicket from '@/components/CouponTicket/CouponTicket'
 import ReviewBlock from '@/components/ReviewBlock/ReviewBlock'
 import ImageCarousel from '@/components/ImageCarousel/ImageCarousel'
 import FilterBar from '@/components/FilterBar/FilterBar'
@@ -15,6 +15,7 @@ import type { AppliedFilter } from '@/components/FilterBar/FilterBar'
 import QuantityOptionSelector from '@/components/QuantityOptionSelector/QuantityOptionSelector'
 import type { SelectedOption } from '@/components/QuantityOptionSelector/QuantityOptionSelector'
 import type { SortOption, ProductListItem, ProductOptionSummary } from '@/lib/types'
+import type { MemberCoupon } from '@/lib/pricing'
 import styles from './Dev.module.css'
 
 // --- Sample data ---
@@ -26,7 +27,7 @@ const SAMPLE_PRODUCT: ProductListItem = {
   salePrice: 18900,
   originalPrice: 25000,
   discountRate: 24,
-  thumbnailUrl: '/images/demo/product-1.webp',
+  thumbnailUrl: '/images/products/saebomdam-kids-suncream-spf50-thumb.png',
   rating: 4.7,
   reviewCount: 12543,
 }
@@ -39,7 +40,7 @@ const SAMPLE_PRODUCT_NO_DISCOUNT: ProductListItem = {
   salePrice: 28000,
   originalPrice: 28000,
   discountRate: 0,
-  thumbnailUrl: '/images/demo/product-2.webp',
+  thumbnailUrl: '/images/products/saebomdam-kids-suncream-detail-1.png',
   rating: 4.2,
   reviewCount: 3201,
 }
@@ -58,9 +59,9 @@ const SAMPLE_PRODUCT_NO_IMAGE: ProductListItem = {
 }
 
 const SAMPLE_IMAGES = [
-  { url: '/images/demo/product-1.webp', alt: '상품 정면' },
-  { url: '/images/demo/product-2.webp', alt: '상품 측면' },
-  { url: '/images/demo/product-3.webp', alt: '상품 후면' },
+  { url: '/images/products/saebomdam-kids-suncream-spf50-thumb.png', alt: '상품 정면' },
+  { url: '/images/products/saebomdam-kids-suncream-detail-1.png', alt: '상품 측면' },
+  { url: '/images/products/saebomdam-kids-suncream-detail-2.png', alt: '상품 후면' },
 ]
 
 const SAMPLE_OPTIONS: ProductOptionSummary[] = [
@@ -73,6 +74,11 @@ const SAMPLE_FILTERS: AppliedFilter[] = [
   { id: 'brand-saebomdam', label: '새봄담' },
   { id: 'price-under-20k', label: '2만원 이하' },
 ]
+
+const SAMPLE_COUPON: MemberCoupon = {
+  id: 1, couponId: 1, couponName: '3,000원 할인 쿠폰', discountType: 'FIXED_AMOUNT', discountValue: 3000,
+  minOrderAmount: 10000, status: 'ISSUED', issuedAt: null, expiresAt: '2027-01-31T00:00:00Z',
+}
 
 // --- Section wrapper ---
 
@@ -154,36 +160,19 @@ export default function Dev() {
         </div>
       </Section>
 
-      {/* 4. CouponChip */}
-      <Section title="4. CouponChip">
+      {/* 4. CouponTicket */}
+      <Section title="4. CouponTicket">
         <div className={styles.row}>
-          <CouponChip label="15% 쿠폰" state="available" />
-          <CouponChip label="3,000원 쿠폰" state="downloaded" />
-          <CouponChip label="5% 쿠폰" state="expired" />
+          <CouponTicket coupon={SAMPLE_COUPON} />
+          <CouponTicket coupon={{ ...SAMPLE_COUPON, discountType: 'FREE_SHIPPING', couponName: '무료 배송 쿠폰' }} muted />
         </div>
       </Section>
 
       {/* 5. ReviewBlock */}
       <Section title="5. ReviewBlock">
         <div className={styles.reviewWrap}>
-          <ReviewBlock
-            reviewId={1}
-            authorMaskedId="cos***"
-            rating={5}
-            date="2025-11-15"
-            body="정말 좋은 제품입니다! 달팽이 에센스인데 냄새도 전혀 없고 흡수도 잘 돼요. 피부가 촉촉해지고 탄력이 생긴 느낌이에요. 꾸준히 쓰면 더 좋아질 것 같아서 재구매 예정입니다. 추천합니다!"
-            photoUrls={[]}
-            helpfulCount={142}
-          />
-          <ReviewBlock
-            reviewId={2}
-            authorMaskedId="inn***"
-            rating={4}
-            date="2025-10-03"
-            body="전반적으로 만족스럽습니다. 다만 용량 대비 가격이 살짝 아쉬운 편이에요. 그래도 효과는 확실하게 있어서 계속 쓸 것 같습니다."
-            photoUrls={[]}
-            helpfulCount={27}
-          />
+          <ReviewBlock author="샘**" rating={5} title="짧은 예시" body="구성 요소를 확인하는 예시 문장입니다." createdAt="2026-11-15T00:00:00Z" />
+          <ReviewBlock author="예**" rating={4} body={'길이가 긴 리뷰가 접히는지 확인하는 예시 문장입니다. '.repeat(10)} createdAt="2026-10-03T00:00:00Z" />
         </div>
       </Section>
 

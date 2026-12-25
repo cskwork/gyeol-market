@@ -27,6 +27,7 @@ interface RequestOptions {
   method?: string
   body?: unknown
   signal?: AbortSignal
+  headers?: Record<string, string>
 }
 
 // Single-flight promise for token refresh: ensures concurrent 401s share one refresh,
@@ -48,65 +49,42 @@ function refreshAfter401(sentToken: string | null): Promise<boolean> {
   return refreshPromise
 }
 
-async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+function send(path: string, { method = 'GET', body, signal, headers }: RequestOptions): Promise<Response> {
   const token = getAccessToken()
-  const res = await apiFetch(`${BASE}${path}`, {
-    method: opts.method ?? 'GET',
+  return apiFetch(`${BASE}${path}`, {
+    method,
     headers: {
       Accept: 'application/json',
-      ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
     },
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    signal: opts.signal,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   })
+}
 
-  // On 401: join or start a single shared refresh, then retry the original request once.
-  // Skip for /auth/refresh itself to prevent infinite loops.
-  if (res.status === 401 && !path.startsWith('/auth/refresh')) {
-    const refreshed = await refreshAfter401(token)
-    if (refreshed) {
-      const newToken = getAccessToken()
-      const retryRes = await apiFetch(`${BASE}${path}`, {
-        method: opts.method ?? 'GET',
-        headers: {
-          Accept: 'application/json',
-          ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-          ...(newToken ? { Authorization: `Bearer ${newToken}` } : {}),
-        },
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: opts.signal,
-      })
-
-      let retryEnvelope: ApiResponse<T> | null = null
-      try {
-        retryEnvelope = (await retryRes.json()) as ApiResponse<T>
-      } catch {
-        // non-JSON body
-      }
-
-      if (!retryRes.ok || !retryEnvelope?.success) {
-        const err = retryEnvelope?.error
-        throw new ApiError(err?.message ?? `요청 실패 (${retryRes.status})`, retryRes.status, err?.code)
-      }
-      return retryEnvelope
-    }
-    // Refresh failed — tokens already cleared in attemptRefresh; let UI redirect.
-    throw new ApiError('인증이 만료되었습니다. 다시 로그인해주세요.', 401)
-  }
-
-  let envelope: ApiResponse<T> | null = null
-  try {
-    envelope = (await res.json()) as ApiResponse<T>
-  } catch {
-    // non-JSON body
-  }
-
+/** Unwraps the envelope, throwing ApiError for error envelopes and non-JSON failures. */
+async function unwrap<T>(res: Response): Promise<ApiResponse<T>> {
+  const envelope = await (res.json() as Promise<ApiResponse<T>>).catch(() => null)
   if (!res.ok || !envelope?.success) {
     const err = envelope?.error
     throw new ApiError(err?.message ?? `요청 실패 (${res.status})`, res.status, err?.code)
   }
   return envelope
+}
+
+async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
+  const sentToken = getAccessToken()
+  const res = await send(path, opts)
+  // On 401: join or start a single shared refresh, then retry the original request once.
+  // Skip for /auth/refresh itself to prevent infinite loops.
+  if (res.status === 401 && !path.startsWith('/auth/refresh')) {
+    // A failed refresh has already cleared the tokens; let the UI redirect.
+    if (!(await refreshAfter401(sentToken))) throw new ApiError('인증이 만료되었습니다. 다시 로그인해주세요.', 401)
+    return unwrap<T>(await send(path, opts))
+  }
+  return unwrap<T>(res)
 }
 
 /** Attempts a token refresh. Returns true on success, false on failure. */
@@ -181,56 +159,8 @@ export async function apiPostWithHeaders<T>(
   body?: unknown,
   headers?: Record<string, string>,
 ): Promise<T> {
-  const buildHeaders = (tok: string | null) => ({
-    Accept: 'application/json',
-    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
-    ...headers,
-  })
-
-  const sentToken = getAccessToken()
-  const res = await apiFetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: buildHeaders(sentToken),
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-
-  // On 401: join or start the shared refresh, then retry once.
-  if (res.status === 401 && !path.startsWith('/auth/refresh')) {
-    const refreshed = await refreshAfter401(sentToken)
-    if (refreshed) {
-      const retryRes = await apiFetch(`${BASE}${path}`, {
-        method: 'POST',
-        headers: buildHeaders(getAccessToken()),
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-      })
-      let retryEnvelope: ApiResponse<T> | null = null
-      try {
-        retryEnvelope = (await retryRes.json()) as ApiResponse<T>
-      } catch {
-        // non-JSON body
-      }
-      if (!retryRes.ok || !retryEnvelope?.success) {
-        const err = retryEnvelope?.error
-        throw new ApiError(err?.message ?? `요청 실패 (${retryRes.status})`, retryRes.status, err?.code)
-      }
-      return retryEnvelope.data as T
-    }
-    throw new ApiError('인증이 만료되었습니다. 다시 로그인해주세요.', 401)
-  }
-
-  let envelope: ApiResponse<T> | null = null
-  try {
-    envelope = (await res.json()) as ApiResponse<T>
-  } catch {
-    // non-JSON body
-  }
-
-  if (!res.ok || !envelope?.success) {
-    const err = envelope?.error
-    throw new ApiError(err?.message ?? `요청 실패 (${res.status})`, res.status, err?.code)
-  }
-  return envelope.data as T
+  const env = await request<T>(path, { method: 'POST', body, headers })
+  return env.data as T
 }
 
 // --- Auth token storage (in-memory + localStorage mirror) -------------------

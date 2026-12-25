@@ -1,191 +1,165 @@
 .page {
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-8) var(--space-5);
-  background: var(--foil);
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 1040px;
+  min-height: calc(100dvh - 56px);
+  margin: 0 auto;
+  padding: var(--space-5) var(--page-gutter) var(--space-10);
+  align-content: start;
 }
 
-.card {
+.page > * {
+  min-width: 0;
+}
+
+/* Phones: the form comes first, the benefits below it. */
+.panel {
+  order: -1;
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.side {
+  padding: 44px var(--space-6) var(--space-7);
+}
+
+.slogan {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem);
+  line-height: 1.2;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+  min-height: 80px;
+  margin: var(--space-7) 0;
+}
+
+.photos img {
+  aspect-ratio: 1;
+  padding: 6px;
+  border-radius: 12px;
   background: var(--white);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-hover);
-  padding: var(--space-10) var(--space-8);
+  object-fit: cover;
+}
+
+.benefits {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--ink-900);
+  font-size: 0.9375rem;
+}
+
+.benefits li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.benefits svg {
+  margin-top: 3px;
+  color: var(--pouch-violet-deep);
+}
+
+@media (min-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    gap: var(--space-12);
+    align-items: center;
+    align-content: center;
+  }
+
+  .panel {
+    order: 0;
+  }
+
+  .side {
+    padding: 64px var(--space-10) var(--space-10);
+  }
 }
 
 .logo {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: var(--space-3);
   min-height: var(--touch-target);
-  margin-bottom: var(--space-8);
-  color: var(--ink-900);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
 }
 
 .logoMark {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 36px;
+  width: 32px;
+  height: 34px;
   padding-top: 3px;
-  font-family: var(--font-display);
-  font-size: 1.3125rem;
-  color: var(--white);
+  border-radius: 0 0 6px 6px;
   background: var(--pouch-aqua);
-  border-radius: 0 0 7px 7px;
-}
-
-.logoText {
-  font-family: var(--font-display);
+  color: var(--white);
   font-size: 1.25rem;
-  letter-spacing: 0.02em;
-}
-
-.cartHint {
-  margin: calc(var(--space-4) * -1) 0 var(--space-6);
-  padding: var(--space-4);
-  border: 1px solid var(--action);
-  border-radius: var(--radius-md);
-  background: var(--action-tint);
-  color: var(--ink-900);
-  font-size: 0.875rem;
-}
-
-.demoHint {
-  margin: calc(var(--space-4) * -1) 0 var(--space-6);
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--foil);
-  color: var(--ink-700);
-  font-size: 0.875rem;
-  line-height: 1.6;
 }
 
 .title {
-  font-size: 1.25rem;
-  font-weight: var(--fw-bold);
-  color: var(--ink-900);
-  margin-bottom: var(--space-7);
-  text-align: center;
+  margin: var(--space-5) 0 var(--space-6);
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: var(--fw-regular);
+  line-height: 1.2;
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-5);
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.label {
-  font-size: 0.875rem;
-  font-weight: var(--fw-medium);
-  color: var(--ink-700);
-}
-
-.input {
-  width: 100%;
-  height: 48px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--grey-300);
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  color: var(--ink-900);
+.note {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
   background: var(--white);
-  transition: border-color var(--dur-fast) var(--ease-out);
-  outline: none;
+  font-size: 0.9375rem;
 }
 
-.input:focus {
-  border-color: var(--action);
+.inputWrap {
+  position: relative;
 }
 
-.input.error {
-  border-color: var(--sale-red);
-}
-
-.fieldError {
-  font-size: 0.875rem;
-  color: var(--sale-red);
-  margin-top: var(--space-1);
-}
-
-.hint {
-  font-size: 0.875rem;
+.reveal {
+  position: absolute;
+  inset: 0 2px 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
   color: var(--grey-500);
 }
 
-/* Submit button */
-.submitBtn {
-  width: 100%;
-  height: 52px;
-  border-radius: var(--radius-sm);
-  background: var(--action);
-  color: var(--white);
-  font-size: 1rem;
-  font-weight: var(--fw-bold);
-  margin-top: var(--space-3);
-  transition: background var(--dur-fast) var(--ease-out);
-  cursor: pointer;
-  border: none;
+.reveal:hover {
+  color: var(--ink-900);
 }
 
-.submitBtn:hover:not(:disabled) {
-  background: var(--action-strong);
+.inputWrap:has(.reveal) input {
+  padding-right: 52px;
 }
 
-.submitBtn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Global error */
-.globalError {
-  padding: var(--space-4);
-  background: #fff0f1;
-  border: 1px solid #ffd0d3;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  color: var(--sale-red-dark);
-  text-align: center;
-}
-
-/* Success notice (e.g. after sign-up) */
-.successNotice {
-  padding: var(--space-4);
-  background: var(--action-tint);
-  border: 1px solid var(--action);
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  color: var(--action-strong);
-  text-align: center;
-}
-
-/* Footer link */
 .footer {
-  text-align: center;
-  margin-top: var(--space-7);
-  font-size: 0.875rem;
+  margin-top: var(--space-5);
   color: var(--grey-500);
+  font-size: 0.9375rem;
+  text-align: center;
 }
 
-.footerLink {
+.footer a {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch-target);
   color: var(--action-strong);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-semibold);
   text-decoration: underline;
-}
-
-.footerLink:hover {
-  color: var(--action);
 }

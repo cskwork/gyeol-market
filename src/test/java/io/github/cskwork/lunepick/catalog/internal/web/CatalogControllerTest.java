@@ -110,13 +110,15 @@ class CatalogControllerTest {
                                 "description",
                                 List.of(new Option(1, "50ml", BigDecimal.ZERO, "ON_SALE", null)),
                                 List.of(new Image(10, "/thumbnail.png", 1, true)),
-                                List.of(new CategoryPath(1, "스킨케어", "skincare"))));
+                                List.of(new CategoryPath(1, "스킨케어", "skincare")),
+                                new Notes(List.of(new Spec("용량", "50ml")), List.of(), List.of())));
         mvc.perform(get("/api/products/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.options[0].status").value("ON_SALE"))
                 .andExpect(jsonPath("$.data.options[0].availableQuantity").doesNotExist())
                 .andExpect(jsonPath("$.data.images[0].isThumbnail").value(true))
-                .andExpect(jsonPath("$.data.categories[0].categorySlug").value("skincare"));
+                .andExpect(jsonPath("$.data.categories[0].categorySlug").value("skincare"))
+                .andExpect(jsonPath("$.data.notes.specs[0].label").value("용량"));
     }
 
     @Test

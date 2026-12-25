@@ -54,6 +54,37 @@ public class JdbcAddressStore implements AddressStore {
                 .update();
     }
 
+    public void update(long memberId, long addressId, CreateAddress request, boolean isDefault) {
+        jdbc.sql(
+                        "update addresses set"
+                                + " recipient_name=:recipient,phone=:phone,zipcode=:zipcode,address_main=:main,address_detail=:detail,is_default=:isDefault"
+                                + " where member_id=:member and id=:id")
+                .param("member", memberId)
+                .param("id", addressId)
+                .param("recipient", request.recipientName())
+                .param("phone", request.phone())
+                .param("zipcode", request.zipcode())
+                .param("main", request.addressMain())
+                .param("detail", request.addressDetail())
+                .param("isDefault", isDefault)
+                .update();
+    }
+
+    public void delete(long memberId, long addressId) {
+        jdbc.sql("delete from addresses where member_id=:member and id=:id")
+                .param("member", memberId)
+                .param("id", addressId)
+                .update();
+    }
+
+    public void promoteOldest(long memberId) {
+        jdbc.sql(
+                        "update addresses set is_default=true where id="
+                                + "(select min(id) from addresses where member_id=:member)")
+                .param("member", memberId)
+                .update();
+    }
+
     public Address create(long memberId, CreateAddress request, boolean isDefault) {
         return jdbc.sql(
                         "insert into"

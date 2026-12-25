@@ -24,6 +24,8 @@ public interface CatalogStore {
 
     List<Image> images(long productId);
 
+    List<Note> notes(long productId);
+
     List<Review> reviews(long productId, int offset, int size);
 
     long reviewCount(long productId);

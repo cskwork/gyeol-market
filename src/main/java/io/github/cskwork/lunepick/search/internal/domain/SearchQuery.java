@@ -14,7 +14,8 @@ public record SearchQuery(String keyword, Long categoryId, String orderBy) {
                             case "PRICE_ASC" -> "sale_price ASC, product_id ASC";
                             case "PRICE_DESC" -> "sale_price DESC, product_id ASC";
                             case "RELEVANCE" -> "relevance DESC, product_id ASC";
-                            // Rating and unknown sorts retain stable storefront ordering.
+                            case "RATING" -> "rating DESC, review_count DESC, product_id ASC";
+                            // Unknown sorts retain stable storefront ordering.
                             default -> "product_id ASC";
                         };
         return new SearchQuery(

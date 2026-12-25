@@ -1,0 +1,138 @@
+.layout {
+  display: grid;
+  gap: var(--space-6);
+  padding-block: var(--space-5) var(--space-12);
+}
+
+.layout > * {
+  min-width: 0;
+}
+
+.member {
+  padding: 40px var(--space-6) var(--space-6);
+}
+
+.name {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink-900);
+}
+
+.figures dt {
+  color: var(--grey-500);
+  font-size: 0.875rem;
+}
+
+.figures dd {
+  font-weight: var(--fw-bold);
+}
+
+/* Phones: the pouch belongs to the account home; other pages start with the menu. */
+.layout:not([data-home]) .member,
+.logout {
+  display: none;
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.side {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.side > * {
+  min-width: 0;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--ink-700);
+  font-size: 0.9375rem;
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.item svg {
+  flex-shrink: 0;
+}
+
+.item:hover {
+  color: var(--action-strong);
+}
+
+.item[aria-current='page'] {
+  background: var(--ink-900);
+  color: var(--white);
+  font-weight: var(--fw-semibold);
+}
+
+@media (min-width: 960px) {
+  .layout {
+    grid-template-columns: 248px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-9);
+    padding-top: var(--space-7);
+  }
+
+  .side {
+    position: sticky;
+    top: calc(var(--gnb-height-desktop) + 68px);
+    gap: var(--space-4);
+  }
+
+  .layout:not([data-home]) .member {
+    display: block;
+  }
+
+  .logout {
+    display: inline-flex;
+    justify-self: start;
+    padding-inline: var(--space-5);
+    color: var(--grey-500);
+  }
+
+  .menu {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .item {
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: 0 var(--space-5);
+    background: transparent;
+  }
+}
+
+/* Shared by the pages inside. */
+.content {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.content > * {
+  min-width: 0;
+}

@@ -1,490 +1,222 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiGet, apiGetPage, ApiError, getAccessToken } from '@/lib/api'
-import { addToCart } from '@/lib/cart'
-import { addWishlist, removeWishlist, listWishlist } from '@/lib/wishlist'
-import type { AddToCartRequest, ProductDetail as ProductDetailType, PageMeta } from '@/lib/types'
-import type { SelectedOption } from '@/components/QuantityOptionSelector/QuantityOptionSelector'
-import ImageCarousel from '@/components/ImageCarousel/ImageCarousel'
-import PriceDisplay from '@/components/PriceDisplay/PriceDisplay'
-import RatingStars from '@/components/RatingStars/RatingStars'
-import QuantityOptionSelector from '@/components/QuantityOptionSelector/QuantityOptionSelector'
-import ReviewBlock from '@/components/ReviewBlock/ReviewBlock'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { addToCart, fetchCart } from '@/lib/cart'
+import { pouchStyle } from '@/lib/categories'
+import { checkoutPath } from '@/lib/checkout'
+import { useAction } from '@/lib/useAction'
+import { errorMessage, isNotFound } from '@/lib/errors'
 import { formatKrw } from '@/lib/format'
+import { FREE_SHIPPING_THRESHOLD, shippingFee } from '@/lib/pricing'
+import { fetchProductDetail, listProducts } from '@/lib/products'
+import type { ProductDetail as Product } from '@/lib/types'
 import { usePageTitle } from '@/lib/usePageTitle'
+import { useToast } from '@/lib/useToast'
+import { useWishlistToggle } from '@/lib/useWishlist'
+import EmptyState from '@/components/EmptyState/EmptyState'
+import ErrorState from '@/components/ErrorState/ErrorState'
+import Icon from '@/components/Icon/Icon'
+import ImageCarousel from '@/components/ImageCarousel/ImageCarousel'
+import Pouch from '@/components/Pouch/Pouch'
+import PriceDisplay from '@/components/PriceDisplay/PriceDisplay'
+import { ProductCards } from '@/components/ProductGrid/ProductGrid'
+import QuantityOptionSelector, { type SelectedOption } from '@/components/QuantityOptionSelector/QuantityOptionSelector'
+import RatingStars from '@/components/RatingStars/RatingStars'
+import Toast from '@/components/Toast/Toast'
+import ProductNotes from './product/ProductNotes'
+import ProductReviews from './product/ProductReviews'
 import styles from './ProductDetail.module.css'
-import { IS_DEMO } from '@/lib/demo'
 
-// Review shape returned by GET /api/products/{productId}/reviews
-interface ProductReview {
-  id: number
-  productId: number
-  rating: number
-  title: string | null
-  body: string
-  imageUrls: string[] | null
-  createdAt: string
-}
-
-// Masked author ID derived from review index (real API does not return member name in public endpoint)
-function maskedAuthorId(reviewId: number): string {
-  const suffix = String(reviewId).slice(-3).padStart(3, '0')
-  return `고객***${suffix}`
-}
-
-// Format ISO date string to YYYY.MM.DD
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString('ko-KR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).replace(/\. /g, '.').replace(/\.$/, '')
-  } catch {
-    return iso.slice(0, 10)
-  }
-}
-
-const REVIEW_PAGE_SIZE = 5
-
-function ProductDetailView() {
-  const { id } = useParams<{ id: string }>()
+function useBuying(product: Product, selected: SelectedOption[]) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { toast, show } = useToast()
 
-  const [selectedOptions, setSelectedOptions] = useState<SelectedOption[]>([])
-  const [plainQty, setPlainQty] = useState(1)
-  const [toast, setToast] = useState<{ message: string; cartLink?: boolean } | null>(null)
-  // Wishlist — optimistic local state + API mutations
-  const [wishlistPending, setWishlistPending] = useState(false)
-  const [isWishlisted, setIsWishlisted] = useState(false)
-  // Review pagination — track pages loaded so far
-  const [reviewPage, setReviewPage] = useState(0)
-  // Accumulated reviews across pages
-  const [accReviews, setAccReviews] = useState<ProductReview[]>([])
-  const [accMeta, setAccMeta] = useState<PageMeta | undefined>(undefined)
-
-  const { data: product, isLoading, isError, error } = useQuery({
-    queryKey: ['product', id],
-    queryFn: ({ signal }) => apiGet<ProductDetailType>(`/products/${id}`, signal),
-    enabled: Boolean(id),
-  })
-
-  // Hydrate wishlist state: fetch page-1 of the member's wishlist (size=100) and
-  // check if this product is present. Skipped when the user is not logged in.
-  // Does not block render — isWishlisted stays false until the query resolves.
-  const { data: wishlistPage } = useQuery({
-    queryKey: ['wishlist'],
-    queryFn: ({ signal }) => listWishlist({ page: 0, size: 100 }, signal),
-    enabled: Boolean(id) && Boolean(getAccessToken()),
-    staleTime: 30_000,
-  })
-  useEffect(() => {
-    if (!wishlistPage || !id) return
-    const productId = parseInt(id, 10)
-    const found = wishlistPage.data.some((item) => item.productId === productId)
-    setIsWishlisted(found)
-  }, [wishlistPage, id])
-
-  // Fetch a single page of reviews
-  const { isFetching: reviewsFetching, isError: reviewsError, data: latestReviewPage } = useQuery({
-    queryKey: ['product-reviews', id, reviewPage],
-    queryFn: ({ signal }) =>
-      apiGetPage<ProductReview[]>(
-        `/products/${id}/reviews?sort=latest&page=${reviewPage}&size=${REVIEW_PAGE_SIZE}`,
-        signal,
-      ),
-    enabled: Boolean(id),
-  })
-
-  // Track which page we last merged so we don't re-merge on re-renders
-  const mergedPageRef = useRef<number>(-1)
-  useEffect(() => {
-    if (!latestReviewPage || mergedPageRef.current === reviewPage) return
-    mergedPageRef.current = reviewPage
-    const incoming = latestReviewPage.data ?? []
-    setAccReviews((prev) => (reviewPage === 0 ? incoming : [...prev, ...incoming]))
-    setAccMeta(latestReviewPage.meta)
-  }, [latestReviewPage, reviewPage])
-
-  usePageTitle(product?.productName)
-
-  const { mutateAsync: addToCartAsync, isPending: addingToCart } = useMutation({
-    mutationFn: async (items: AddToCartRequest[]) => {
-      if (!product) return
-      for (const item of items) await addToCart(item, product)
-    },
-    onSuccess: () => setToast({ message: '장바구니에 담았습니다.', cartLink: true }),
-    onError: (err: unknown) => {
-      if (err instanceof ApiError && err.status === 401) {
-        navigate('/login', { state: { from: `/products/${id}` }, replace: true })
-      } else {
-        showToast(err instanceof Error ? err.message : '장바구니에 담지 못했습니다. 다시 시도해주세요.')
-      }
-    },
-    // Some options may be in the cart even when a later one failed.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
-  })
-
-  const showToast = (message: string) => setToast({ message })
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), toast.cartLink ? 5000 : 2500)
-    return () => clearTimeout(timer)
-  }, [toast])
-
-  // Returns true if the add-to-cart request(s) were dispatched successfully
-  const dispatchAddToCart = useCallback(async (): Promise<boolean> => {
-    if (!product) return false
-
-    if (product.options.length > 0 && selectedOptions.length === 0) {
-      showToast('옵션을 선택해주세요.')
-      return false
-    }
-
-    const items = product.options.length === 0
-      ? [{ productOptionId: product.productId, quantity: plainQty }]
-      : selectedOptions.map((option) => ({ productOptionId: option.optionId, quantity: option.quantity }))
-    try {
-      await addToCartAsync(items)
-      return true
-    } catch {
-      return false
-    }
-  }, [product, selectedOptions, plainQty, addToCartAsync])
-
-  const handleAddToCart = useCallback(() => {
-    dispatchAddToCart()
-  }, [dispatchAddToCart])
-
-  // BUG FIX: await cart mutation before navigating to /cart
-  const handleBuyNow = useCallback(async () => {
-    const ok = await dispatchAddToCart()
-    if (ok) {
-      navigate('/cart')
-    }
-  }, [dispatchAddToCart, navigate])
-
-  // Wishlist toggle with optimistic UI + API persistence
-  const handleWishlistToggle = useCallback(async () => {
-    if (!getAccessToken()) {
-      navigate('/login', { state: { from: `/products/${id}` }, replace: true })
-      return
-    }
-    if (!product || wishlistPending) return
-
-    const nextWishlisted = !isWishlisted
-    setIsWishlisted(nextWishlisted)
-    setWishlistPending(true)
-
-    try {
-      if (nextWishlisted) {
-        await addWishlist(product.productId)
-      } else {
-        await removeWishlist(product.productId)
-      }
-      await queryClient.invalidateQueries({ queryKey: ['wishlist'] })
-    } catch {
-      // Revert optimistic update on failure
-      setIsWishlisted(!nextWishlisted)
-      showToast('찜 처리 중 오류가 발생했습니다.')
-    } finally {
-      setWishlistPending(false)
-    }
-  }, [product, isWishlisted, wishlistPending, navigate, id])
-
-  const handleLoadMoreReviews = useCallback(() => {
-    setReviewPage((p) => p + 1)
-  }, [])
-
-  // Price total: sum((salePrice + optionPrice) * qty) = salePrice * totalQty + sum(optionPrice * qty)
-  const totalSelectedQty = selectedOptions.reduce((s, o) => s + o.quantity, 0)
-  const totalOptionExtra = selectedOptions.reduce((s, o) => s + o.optionPrice * o.quantity, 0)
-  const totalSelectedPrice =
-    product ? product.salePrice * totalSelectedQty + totalOptionExtra : 0
-
-  const hasMoreReviews =
-    accMeta !== undefined
-      ? accReviews.length < accMeta.total
-      : false
-
-  if (isLoading) {
-    return (
-      <div className={styles.page}>
-        <div className="app-container">
-          <div className={styles.skeleton} aria-busy="true" aria-label="상품 로딩 중" />
-        </div>
-      </div>
-    )
+  const add = async () => {
+    for (const { optionId, quantity } of selected) await addToCart({ productOptionId: optionId, quantity }, product)
   }
+  // Some options may be in the cart even when a later one failed.
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: ['cart'] })
+  const onError = (error: unknown) => show(errorMessage(error))
 
-  if (isError || !product) {
-    return (
-      <div className={styles.page}>
-        <div className="app-container">
-          <p className={styles.errorMsg} role="alert">
-            {isError ? (error as Error).message : '상품을 찾을 수 없습니다.'}
-          </p>
-          <div className="empty-state"><Link to="/search" className={styles.cartBtn}>상품 둘러보기</Link></div>
-        </div>
-      </div>
-    )
+  const cart = useAction({
+    mutationFn: add,
+    onSuccess: () => show('장바구니에 담았습니다.', <Link to="/cart">장바구니 보기</Link>),
+    onError,
+    onSettled,
+  })
+  const buy = useAction({
+    mutationFn: async () => {
+      const ids = selected.map((option) => option.optionId)
+      const before = await fetchCart()
+      await add()
+      // An option that was already in the cart now has a higher quantity: show it before paying.
+      return before.items.some((item) => ids.includes(item.productOptionId)) ? '/cart' : checkoutPath(ids)
+    },
+    onSuccess: (path) => navigate(path),
+    onError,
+    onSettled,
+  })
+
+  const withChoice = (run: () => void) => () => {
+    if (selected.length === 0) show('옵션을 먼저 골라주세요.')
+    else run()
   }
+  return {
+    toast,
+    busy: cart.isPending || buy.isPending,
+    addToCart: withChoice(() => cart.mutate()),
+    buyNow: withChoice(() => buy.mutate()),
+  }
+}
 
-  const carouselImages = product.images
-    .toSorted((a, b) => a.sortOrder - b.sortOrder)
-    .map((img) => ({ url: img.url, alt: product.productName }))
+function DeliveryNote({ amount }: { amount: number }) {
+  const fee = shippingFee(amount)
+  return (
+    <p className={styles.delivery}>
+      <Icon name="box" size={18} />
+      <span>
+        {fee === 0
+          ? '무료배송으로 받을 수 있습니다.'
+          : <>배송비 {formatKrw(fee)} · {formatKrw(FREE_SHIPPING_THRESHOLD - amount)} 더 담으면 무료배송</>}
+      </span>
+    </p>
+  )
+}
 
-  const hasOptions = product.options.length > 0
-  const primaryCategory = product.categories[0]
+function RelatedProducts({ product }: { product: Product }) {
+  const category = product.categories[0]
+  const { data } = useQuery({
+    queryKey: ['products', 'related', category?.categoryId],
+    queryFn: ({ signal }) => listProducts({ categoryId: category.categoryId, sort: 'POPULAR', size: 5 }, signal),
+    enabled: Boolean(category),
+  })
+  const products = data?.data.filter((other) => other.productId !== product.productId).slice(0, 4) ?? []
+  if (products.length === 0) return null
+  return (
+    <section className={styles.related} aria-labelledby="related-title">
+      <div className={styles.relatedHead}>
+        <h2 id="related-title">{category.categoryName} 다른 상품</h2>
+        <Link to={`/category/${category.categoryId}`} className="text-link">전체 보기<Icon name="right" size={16} /></Link>
+      </div>
+      <ProductCards products={products} label={`${category.categoryName} 다른 상품`} />
+    </section>
+  )
+}
+
+function ProductView({ product }: { product: Product }) {
+  const [selected, setSelected] = useState<SelectedOption[]>([])
+  const wishlist = useWishlistToggle(product.productId)
+  const { toast, busy, addToCart: handleCart, buyNow } = useBuying(product, selected)
+
+  const category = product.categories[0]
+  const total = selected.reduce((sum, option) => sum + (product.salePrice + option.optionPrice) * option.quantity, 0)
+  const forSale = product.options.some((option) => option.status === 'ON_SALE' && option.availableQuantity !== 0)
+  const images = product.images.toSorted((a, b) => a.sortOrder - b.sortOrder).map(({ url }) => ({ url, alt: product.productName }))
+
+  const buyButtons = (
+    <>
+      <button type="button" className="btn btn--outline" onClick={handleCart} disabled={busy || !forSale}>장바구니 담기</button>
+      <button type="button" className="btn btn--primary" onClick={buyNow} disabled={busy || !forSale} aria-busy={busy}>
+        {busy ? '담는 중' : '바로 구매'}
+      </button>
+    </>
+  )
 
   return (
-    <div className={styles.page}>
-      <div className="app-container">
-        {/* Breadcrumb: product.categories lists every category the product belongs to
-            (siblings, not a path), so show only the primary (first) one. */}
-        {primaryCategory && (
-          <nav className={styles.breadcrumb} aria-label="카테고리 경로">
-            <Link to="/" className={styles.breadcrumbLink}>홈</Link>
-            <span className={styles.breadcrumbItem}>
-              <span className={styles.breadcrumbSep} aria-hidden="true">/</span>
-              <Link to={`/category/${primaryCategory.categoryId}`} className={styles.breadcrumbLink}>
-                {primaryCategory.categoryName}
-              </Link>
-            </span>
-          </nav>
-        )}
+    <div className={`app-container ${styles.page}`} style={pouchStyle(category?.categorySlug)}>
+      {/* categories lists siblings, not a path, so only the first one is shown. */}
+      <nav className={styles.breadcrumb} aria-label="현재 위치">
+        <Link to="/">홈</Link>
+        {category && <><Icon name="right" size={14} /><Link to={`/category/${category.categoryId}`}>{category.categoryName}</Link></>}
+      </nav>
 
-        <div className={styles.layout}>
-          {/* Left: carousel */}
-          <div className={styles.imageSection}>
-            <ImageCarousel images={carouselImages} />
-          </div>
+      <div className={styles.layout}>
+        <Pouch slug={category?.categorySlug} className={styles.photo}>
+          <ImageCarousel images={images} />
+        </Pouch>
 
-          {/* Right: product info */}
-          <div className={styles.infoSection}>
-            {product.brandName && (
-              <p className={styles.brand}>{product.brandName}</p>
+        <div className={styles.info}>
+          {product.brandName && (
+            <Link to={`/search?${new URLSearchParams({ keyword: product.brandName })}`} className={styles.brand}>{product.brandName}</Link>
+          )}
+          <h1 className={styles.name}>{product.productName}</h1>
+          {product.reviewCount > 0 && (
+            <a href="#reviews" className={styles.rating}>
+              <RatingStars rating={product.rating} />
+              <span>{product.rating.toFixed(1)} · 리뷰 {product.reviewCount.toLocaleString('ko-KR')}개</span>
+            </a>
+          )}
+          {product.description && <p className={styles.description}>{product.description}</p>}
+          <PriceDisplay size="lg" salePrice={product.salePrice} originalPrice={product.originalPrice} discountRate={product.discountRate} />
+
+          <div className={styles.buy}>
+            {forSale
+              ? <QuantityOptionSelector options={product.options} unitPrice={product.salePrice} onChange={setSelected} />
+              : <p className="form-error">지금은 살 수 없는 상품입니다.</p>}
+            {selected.length > 0 && (
+              <p className={styles.total}><span>총 상품 금액</span><strong>{formatKrw(total)}</strong></p>
             )}
-
-            <h1 className={styles.productName}>{product.productName}</h1>
-
-            <div className={styles.ratingRow}>
-              <RatingStars
-                rating={product.rating}
-                reviewCount={product.reviewCount}
-                size="md"
-              />
-            </div>
-
-            <div className={styles.priceRow}>
-              <PriceDisplay
-                salePrice={product.salePrice}
-                originalPrice={product.originalPrice}
-                discountRate={product.discountRate}
-              />
-            </div>
-
-            <hr className={styles.divider} />
-
-            {/* Option selector or plain qty */}
-            {hasOptions ? (
-              <QuantityOptionSelector
-                options={product.options}
-                unitPrice={product.salePrice}
-                onChange={setSelectedOptions}
-              />
-            ) : (
-              <div className={styles.plainQtyRow}>
-                <span className={styles.plainQtyLabel}>수량</span>
-                <div className={styles.stepper} role="group" aria-label="수량">
-                  <button
-                    type="button"
-                    className={styles.stepBtn}
-                    onClick={() => setPlainQty((q) => Math.max(1, q - 1))}
-                    disabled={plainQty <= 1}
-                    aria-label="수량 줄이기"
-                  >
-                    −
-                  </button>
-                  <span className={styles.stepCount}>{plainQty}</span>
-                  <button
-                    type="button"
-                    className={styles.stepBtn}
-                    onClick={() => setPlainQty((q) => q + 1)}
-                    aria-label="수량 늘리기"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Price summary when options selected */}
-            {hasOptions && selectedOptions.length > 0 && (
-              <div className={styles.totalRow}>
-                <span className={styles.totalLabel}>총 상품 금액</span>
-                <span className={styles.totalPrice}>
-                  {formatKrw(totalSelectedPrice)}
-                </span>
-              </div>
-            )}
-
-            {/* Wishlist button */}
-            <button
-              type="button"
-              className={`${styles.wishlistBtn} ${isWishlisted ? styles.wishlistBtnActive : ''}`}
-              onClick={handleWishlistToggle}
-              disabled={wishlistPending}
-              aria-label={isWishlisted ? '찜 취소' : '찜하기'}
-              aria-pressed={isWishlisted}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill={isWishlisted ? 'currentColor' : 'none'}
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
-              {isWishlisted ? '찜 취소' : '찜하기'}
-            </button>
-
-            {/* Action buttons — desktop: inline; mobile: sticky bar */}
-            <div className={styles.actionRow}>
+            {forSale && <DeliveryNote amount={total || product.salePrice} />}
+            <div className={styles.actions}>
               <button
                 type="button"
-                className={styles.cartBtn}
-                onClick={handleAddToCart}
-                disabled={addingToCart}
-                aria-busy={addingToCart}
+                className={`btn btn--outline ${styles.wish}`}
+                onClick={wishlist.toggle}
+                aria-pressed={wishlist.wished}
+                aria-label={wishlist.wished ? '찜 취소' : '찜하기'}
               >
-                {addingToCart ? '담는 중...' : '장바구니 담기'}
+                <Icon name="heart" size={22} filled={wishlist.wished} />
+                <span>{wishlist.wished ? '찜한 상품' : '찜하기'}</span>
               </button>
-              <button
-                type="button"
-                className={styles.buyBtn}
-                onClick={handleBuyNow}
-                disabled={addingToCart}
-              >
-                바로구매
-              </button>
+              {buyButtons}
             </div>
+            {wishlist.isError && <p className="form-error" role="alert">찜을 저장하지 못했습니다. 다시 눌러주세요.</p>}
           </div>
         </div>
-
-        {/* Description */}
-        {product.description && (
-          <section className={styles.descSection} aria-label="상품 설명">
-            <h2 className={styles.descTitle}>상품 설명</h2>
-            <div className={styles.descBody}>{product.description}</div>
-          </section>
-        )}
-
-        {/* Reviews section */}
-        <section className={styles.reviewsSection} aria-label="상품 리뷰">
-          <div className={styles.reviewsHeader}>
-            <h2 className={styles.reviewsTitle}>리뷰</h2>
-            <div className={styles.reviewsSummary}>
-              <RatingStars rating={product.rating} size="md" />
-              <span className={styles.reviewsCount}>
-                {product.reviewCount.toLocaleString('ko-KR')}개 리뷰
-              </span>
-            </div>
-          </div>
-
-          {accReviews.length === 0 && !reviewsFetching && !reviewsError && (
-            <div className={styles.reviewsEmpty}>
-              <p>아직 등록된 리뷰가 없습니다.</p>
-              {IS_DEMO && <p className={styles.reviewsEmptyHint}>데모에는 작성된 리뷰가 없습니다.</p>}
-            </div>
-          )}
-
-          {reviewsError && (
-            <p className={styles.reviewsErrorMsg} role="alert">
-              리뷰를 불러오지 못했습니다.
-            </p>
-          )}
-
-          {accReviews.length > 0 && (
-            <div className={styles.reviewsList}>
-              {accReviews.map((review) => (
-                <ReviewBlock
-                  key={review.id}
-                  reviewId={review.id}
-                  authorMaskedId={maskedAuthorId(review.id)}
-                  rating={review.rating}
-                  date={formatDate(review.createdAt)}
-                  body={review.body}
-                  photoUrls={review.imageUrls ?? []}
-                  helpfulCount={0}
-                />
-              ))}
-            </div>
-          )}
-
-          {hasMoreReviews && (
-            <button
-              type="button"
-              className={styles.loadMoreBtn}
-              onClick={handleLoadMoreReviews}
-              disabled={reviewsFetching}
-              aria-busy={reviewsFetching}
-            >
-              {reviewsFetching ? '불러오는 중...' : '리뷰 더 보기'}
-            </button>
-          )}
-
-          {reviewsFetching && accReviews.length === 0 && (
-            <div
-              className={styles.reviewsSkeleton}
-              aria-busy="true"
-              aria-label="리뷰 로딩 중"
-            />
-          )}
-        </section>
       </div>
 
-      {/* Mobile sticky buy bar — z-index must exceed any bottom tab bar */}
-      <div className={styles.stickyBar} aria-label="구매 버튼">
-        <button
-          type="button"
-          className={styles.stickyCartBtn}
-          onClick={handleAddToCart}
-          disabled={addingToCart}
-        >
-          장바구니 담기
-        </button>
-        <button
-          type="button"
-          className={styles.stickyBuyBtn}
-          onClick={handleBuyNow}
-          disabled={addingToCart}
-        >
-          바로구매
-        </button>
-      </div>
+      <ProductNotes product={product} />
+      <ProductReviews product={product} />
+      <RelatedProducts product={product} />
 
-      {/* The live region stays mounted so screen readers announce each message. */}
-      <div className={styles.toastRegion} role="status">
-        {toast && (
-          <div className={styles.toast}>
-            {toast.message}
-            {toast.cartLink && <Link to="/cart" className={styles.toastLink}>장바구니 보기</Link>}
-          </div>
-        )}
-      </div>
+      {/* Phones: the buy buttons stay in reach above the tab bar. */}
+      <div className={styles.stickyBar} role="group" aria-label="구매">{buyButtons}</div>
+      <Toast toast={toast} />
     </div>
   )
 }
 
 export default function ProductDetail() {
-  const { id } = useParams()
-  // Reset option quantities, wishlist and review pagination on another product.
-  return <ProductDetailView key={id} />
+  const { id = '' } = useParams<{ id: string }>()
+  const { data: product, error, refetch } = useQuery({
+    queryKey: ['product', id],
+    queryFn: ({ signal }) => fetchProductDetail(id, signal),
+  })
+  usePageTitle(product?.productName ?? '상품')
+
+  // Keyed, so quantities and open forms do not carry over to another product.
+  if (product) return <ProductView key={id} product={product} />
+  if (!error) {
+    return (
+      <div className={`app-container ${styles.page}`} aria-busy="true" aria-label="상품을 불러오는 중">
+        <div className={styles.layout}>
+          <div className={`${styles.photoSkeleton} skeleton-shimmer`} />
+          <div className={`${styles.infoSkeleton} skeleton-shimmer`} />
+        </div>
+      </div>
+    )
+  }
+  const browse = <Link to="/search" className="btn btn--outline">전체 상품 보기</Link>
+  return (
+    <div className="app-container">
+      {isNotFound(error) || !/^\d+$/.test(id)
+        ? (
+          <EmptyState icon="bag" torn heading="h1" title="찾을 수 없는 상품입니다" actions={browse}>
+            <p>판매가 끝났거나 주소가 잘못되었습니다.</p>
+          </EmptyState>
+          )
+        : <ErrorState title="상품을 불러오지 못했습니다" heading="h1" error={error} onRetry={() => void refetch()} actions={browse} />}
+    </div>
+  )
 }

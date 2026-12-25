@@ -1,0 +1,19 @@
+{
+  "method": "POST",
+  "path": "/api/products/3/reviews",
+  "status": 409,
+  "request": {
+    "rating": 5,
+    "title": "계약 검증용 리뷰",
+    "body": "테스트에서 생성하는 합성 리뷰입니다."
+  },
+  "body": {
+    "success": false,
+    "error": {
+      "code": "REVIEW_ALREADY_WRITTEN",
+      "message": "이미 리뷰를 쓴 상품입니다. 내 리뷰에서 고칠 수 있습니다.",
+      "path": "/api/products/3/reviews",
+      "traceId": "contract-trace-id"
+    }
+  }
+}

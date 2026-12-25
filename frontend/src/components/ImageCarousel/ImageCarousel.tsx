@@ -39,7 +39,6 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
           src={active.url}
           alt={active.alt ?? `상품 이미지 ${current + 1}`}
           className={styles.mainImage}
-          loading="lazy"
           decoding="async"
         />
 
@@ -69,35 +68,16 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
         )}
       </div>
 
-      {/* Mobile: dots */}
       {images.length > 1 && (
-        <div className={styles.dots} role="tablist" aria-label="이미지 선택">
-          {images.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              role="tab"
-              className={`${styles.dot} ${i === current ? styles.active : ''}`}
-              onClick={() => setCurrent(i)}
-              aria-label={`이미지 ${i + 1}`}
-              aria-selected={i === current}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Desktop: thumbnail strip */}
-      {images.length > 1 && (
-        <div className={styles.thumbs} role="tablist" aria-label="이미지 썸네일">
+        <div className={styles.thumbs} role="group" aria-label="이미지 고르기">
           {images.map((img, i) => (
             <button
               key={i}
               type="button"
-              role="tab"
               className={`${styles.thumb} ${i === current ? styles.active : ''}`}
               onClick={() => setCurrent(i)}
-              aria-label={img.alt ?? `이미지 ${i + 1}`}
-              aria-selected={i === current}
+              aria-label={`이미지 ${i + 1} 보기`}
+              aria-current={i === current}
             >
               <img
                 src={img.url}

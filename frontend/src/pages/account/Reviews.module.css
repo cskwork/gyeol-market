@@ -1,0 +1,48 @@
+.group,
+.group ul,
+.group li {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.group h2 {
+  font-size: 1.125rem;
+  font-weight: var(--fw-bold);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.product {
+  display: grid;
+  flex: 1 1 220px;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: var(--fw-semibold);
+}
+
+.product > :first-child {
+  width: 56px;
+}
+
+.product a:hover {
+  text-decoration: underline;
+}
+
+.note {
+  display: block;
+  color: var(--grey-500);
+  font-size: 0.875rem;
+  font-weight: var(--fw-regular);
+}
+
+.skeleton {
+  height: 320px;
+}

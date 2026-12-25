@@ -134,7 +134,14 @@ describe('shared storefront fixture requests through the real demoFetch', () => 
         expect(added.response.status).toBe(200)
       }
 
-      const paidSnapshot = ['orders', 'order-detail', 'my-summary', 'coupons'].includes(name)
+      if (['address-update', 'address-delete'].includes(name)) {
+        const added = await call('POST', fixture('address-create').path, fixture('address-create').request, headers)
+        path = path.replace('10001', String(added.body.data.id))
+      }
+
+      const writesReview = ['my-reviews', 'review-update', 'review-delete', 'error-review-already-written'].includes(name)
+      const paidSnapshot = writesReview
+        || ['orders', 'order-detail', 'my-summary', 'coupons', 'review-create', 'reviews-writable'].includes(name)
       const orderRequest = contract.path === '/api/orders' && contract.method === 'POST'
       const paymentRequest = contract.path === '/api/payments/confirm'
       const cancelRequest = contract.path === '/api/payments/cancel'
@@ -176,6 +183,11 @@ describe('shared storefront fixture requests through the real demoFetch', () => 
               orderNo: order.body.data.orderNo, paymentKey: String(order.body.data.paymentKey),
             }, headers)
             expect(paid.response.status).toBe(200)
+          }
+          if (writesReview) {
+            const review = await call('POST', fixture('review-create').path, fixture('review-create').request, headers)
+            expect(review.response.status).toBe(201)
+            path = path.replace('/me/reviews/10001', `/me/reviews/${review.body.data.id}`)
           }
         }
       }

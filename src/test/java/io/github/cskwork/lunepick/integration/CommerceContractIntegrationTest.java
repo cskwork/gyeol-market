@@ -51,6 +51,14 @@ class CommerceContractIntegrationTest extends EmbeddedDatabase {
         return result;
     }
 
+    private static Map<String, Object> spareAddress() {
+        return Map.of(
+                "recipientName", "예비 배송지",
+                "phone", "010-0000-0000",
+                "zipcode", "04500",
+                "addressMain", "서울시 계약 테스트로 2");
+    }
+
     @Test
     void fullShopperJourneyAndEveryCommerceWireFixtureMatchActualResponses() throws Exception {
         contracts = new ContractAssertions(mapper);
@@ -83,6 +91,12 @@ class CommerceContractIntegrationTest extends EmbeddedDatabase {
         var address = fixture("address-create", null, null, null);
         long addressId = contracts.response(address).at("/data/id").asLong();
         fixture("addresses", null, null, null);
+        var spare = call("POST", "/api/me/addresses", spareAddress(), null);
+        long spareId = contracts.response(spare).at("/data/id").asLong();
+        fixture("address-update", "/api/me/addresses/" + spareId, null, null);
+        fixture("address-delete", "/api/me/addresses/" + spareId, null, null);
+        fixture("error-review-not-allowed", null, null, null);
+        fixture("error-review-not-found", null, null, null);
         var coupons = fixture("coupons", null, null, null);
         long couponId = 0;
         for (var coupon : contracts.response(coupons).get("data"))
@@ -144,6 +158,21 @@ class CommerceContractIntegrationTest extends EmbeddedDatabase {
         assertThat(contracts.response(paidReplay)).isEqualTo(contracts.response(paid));
         fixture("orders", null, null, null);
         fixture("order-detail", "/api/orders/" + order.get("orderNo").asText(), null, null);
+        fixture("reviews-writable", null, null, null);
+        var review = fixture("review-create", null, null, null);
+        String reviewPath = "/api/me/reviews/" + contracts.response(review).at("/data/id").asLong();
+        fixture("error-review-already-written", null, null, null);
+        fixture("my-reviews", null, null, null);
+        assertThat(
+                        contracts
+                                .response(call("GET", "/api/me/reviews/writable", null, null))
+                                .get("data")
+                                .size())
+                .isZero();
+        var published = contracts.response(call("GET", "/api/products/3/reviews", null, null));
+        assertThat(published.at("/data/0/authorName").asText()).isEqualTo("계**");
+        fixture("review-update", reviewPath, null, null);
+        fixture("review-delete", reviewPath, null, null);
         var summary = fixture("my-summary", null, null, null);
         assertThat(contracts.response(summary).at("/data/name").asText()).isEqualTo("계약 검증");
         assertThat(contracts.response(summary).at("/data/pointBalance").decimalValue())

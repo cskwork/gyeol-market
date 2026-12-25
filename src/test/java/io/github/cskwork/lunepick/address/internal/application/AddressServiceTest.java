@@ -47,6 +47,41 @@ class AddressServiceTest {
     }
 
     @Test
+    void updateCanMoveTheDefaultButNeverLeaveTheMemberWithoutOne() {
+        var current = new Address(3, "이름", "010-1234-5678", "12345", "주소", null, true);
+        when(store.owned(1, 3)).thenReturn(Optional.of(current));
+        service.update(1, 3, request);
+        verify(store).update(1, 3, request, true);
+        verify(store, never()).clearDefault(1);
+
+        var other = new Address(4, "이름", "010-1234-5678", "12345", "주소", null, false);
+        when(store.owned(1, 4)).thenReturn(Optional.of(other));
+        var makeDefault = new CreateAddress("이름", "01012345678", "12345", "주소", null, true);
+        service.update(1, 4, makeDefault);
+        var order = inOrder(store);
+        order.verify(store).clearDefault(1);
+        order.verify(store).update(1, 4, makeDefault, true);
+    }
+
+    @Test
+    void deletingTheDefaultPromotesTheOldestAddress() {
+        when(store.owned(1, 3))
+                .thenReturn(
+                        Optional.of(
+                                new Address(3, "이름", "010-1234-5678", "12345", "주소", null, false)));
+        service.delete(1, 3);
+        verify(store, never()).promoteOldest(1);
+        when(store.owned(1, 4))
+                .thenReturn(
+                        Optional.of(
+                                new Address(4, "이름", "010-1234-5678", "12345", "주소", null, true)));
+        service.delete(1, 4);
+        verify(store).promoteOldest(1);
+        assertThatThrownBy(() -> service.delete(2, 4)).isInstanceOf(ApiException.class);
+        verify(store, never()).delete(2, 4);
+    }
+
+    @Test
     void readsAreScopedAndMissingOwnerReturns404() {
         var address = new Address(3, "이름", "010-1234-5678", "12345", "주소", null, true);
         when(store.list(1)).thenReturn(List.of(address));

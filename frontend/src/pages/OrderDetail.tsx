@@ -4,11 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cancelOrder, fetchOrderDetail, refreshAfterOrderChange } from '@/lib/orders'
 import { useReorder } from '@/lib/useReorder'
 import { canCancelOrder, orderStatusInfo } from '@/lib/orderStatus'
-import { useRequireAuth } from '@/lib/useRequireAuth'
+import { fetchWritableProducts } from '@/lib/reviews'
+import { errorMessage, isNotFound } from '@/lib/errors'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { formatDate, formatKrw } from '@/lib/format'
 import { IS_DEMO } from '@/lib/demo'
 import type { OrderDetail as OrderDetailData, OrderItemResponse } from '@/lib/types'
+import EmptyState from '@/components/EmptyState/EmptyState'
+import ErrorState from '@/components/ErrorState/ErrorState'
+import Icon from '@/components/Icon/Icon'
 import ShoppingSteps from '@/components/ShoppingSteps/ShoppingSteps'
 import StatusBadge from '@/components/StatusBadge/StatusBadge'
 import styles from './OrderDetail.module.css'
@@ -19,10 +23,10 @@ interface OrderLocationState {
   justOrdered?: boolean
 }
 
-function OrderItemRow({ item }: { item: OrderItemResponse }) {
+function OrderItemRow({ item, canReview }: { item: OrderItemResponse; canReview: boolean }) {
   return (
     <li className={styles.item}>
-      <span className={styles.thumb} aria-hidden="true">
+      <span className="thumb" aria-hidden="true">
         {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" />}
       </span>
       <div className={styles.itemMeta}>
@@ -30,6 +34,7 @@ function OrderItemRow({ item }: { item: OrderItemResponse }) {
           ? <Link to={`/products/${item.productId}`} className={styles.itemName}>{item.productName}</Link>
           : <span className={styles.itemName}>{item.productName}</span>}
         <span className={styles.itemOption}>{item.optionName} · {item.quantity}개</span>
+        {canReview && <Link to={`/mypage/reviews?write=${item.productId}`} className="text-link">리뷰 쓰기</Link>}
       </div>
       <span className={styles.itemPrice}>{formatKrw(item.totalAmount)}</span>
     </li>
@@ -39,18 +44,18 @@ function OrderItemRow({ item }: { item: OrderItemResponse }) {
 function Receipt({ order }: { order: OrderDetailData }) {
   const paidLabel = order.status === 'PAID' ? '최종 결제' : '주문 금액'
   return (
-    <section className={styles.receipt} aria-labelledby="receipt-title">
-      <h2 id="receipt-title" className={styles.sectionTitle}>결제 금액</h2>
-      <dl className={styles.priceList}>
+    <section className="sheet receipt" aria-labelledby="receipt-title">
+      <h2 id="receipt-title" className={`sheet__title ${styles.sectionTitle}`}>결제 금액</h2>
+      <dl className="amounts">
         <div><dt>상품 금액</dt><dd>{formatKrw(order.totalProductAmount)}</dd></div>
         <div><dt>배송비</dt><dd>{order.deliveryFee > 0 ? formatKrw(order.deliveryFee) : '무료'}</dd></div>
         {order.discountAmount > 0 && (
-          <div><dt>쿠폰 할인</dt><dd className={styles.discount}>-{formatKrw(order.discountAmount)}</dd></div>
+          <div><dt>쿠폰 할인</dt><dd className="amounts__off">-{formatKrw(order.discountAmount)}</dd></div>
         )}
         {order.pointUsedAmount > 0 && (
-          <div><dt>포인트 사용</dt><dd className={styles.discount}>-{formatKrw(order.pointUsedAmount)}</dd></div>
+          <div><dt>포인트 사용</dt><dd className="amounts__off">-{formatKrw(order.pointUsedAmount)}</dd></div>
         )}
-        <div className={styles.total}><dt>{paidLabel}</dt><dd>{formatKrw(order.finalPaymentAmount)}</dd></div>
+        <div className="amounts__total"><dt>{paidLabel}</dt><dd>{formatKrw(order.finalPaymentAmount)}</dd></div>
       </dl>
     </section>
   )
@@ -81,7 +86,7 @@ function CancelOrder({ order, onCancelled }: { order: OrderDetailData; onCancell
 
   if (!confirming) {
     return (
-      <button ref={openRef} type="button" className={styles.cancelBtn} onClick={() => setConfirming(true)}>
+      <button ref={openRef} type="button" className={`text-link ${styles.cancel}`} onClick={() => setConfirming(true)}>
         주문 취소
       </button>
     )
@@ -100,12 +105,12 @@ function CancelOrder({ order, onCancelled }: { order: OrderDetailData; onCancell
           ? '사용한 쿠폰과 포인트가 돌아옵니다. 데모 주문이라 실제 환불은 없습니다.'
           : '결제한 금액과 사용한 쿠폰, 포인트를 돌려드립니다. 취소한 주문은 되돌릴 수 없습니다.'}
       </p>
-      {cancel.isError && <p className={styles.actionError} role="alert">{(cancel.error as Error).message}</p>}
+      {cancel.isError && <p className="form-error" role="alert">{errorMessage(cancel.error)}</p>}
       <div className={styles.confirmActions}>
-        <button ref={keepRef} type="button" className={styles.secondaryBtn} onClick={close} disabled={cancel.isPending}>
+        <button ref={keepRef} type="button" className="btn btn--outline" onClick={close} disabled={cancel.isPending}>
           주문 유지
         </button>
-        <button type="button" className={styles.dangerBtn} onClick={() => cancel.mutate()} disabled={cancel.isPending} aria-busy={cancel.isPending}>
+        <button type="button" className="btn btn--dark" onClick={() => cancel.mutate()} disabled={cancel.isPending} aria-busy={cancel.isPending}>
           {cancel.isPending ? '취소하는 중' : '주문 취소하기'}
         </button>
       </div>
@@ -124,7 +129,7 @@ function Reorder({ items }: { items: OrderItemResponse[] }) {
     <>
       <button
         type="button"
-        className={styles.primaryBtn}
+        className="btn btn--primary"
         onClick={() => mutation.mutate()}
         disabled={mutation.isPending || mutation.isSuccess}
         aria-busy={mutation.isPending}
@@ -140,7 +145,7 @@ function Reorder({ items }: { items: OrderItemResponse[] }) {
         )}
       </div>
       {mutation.isError && (
-        <p className={styles.actionError} role="alert">
+        <p className="form-error" role="alert">
           상품을 모두 담지 못했습니다. 일부가 담겼을 수 있으니 <Link to="/cart">장바구니</Link>를 확인해주세요.
         </p>
       )}
@@ -149,40 +154,37 @@ function Reorder({ items }: { items: OrderItemResponse[] }) {
 }
 
 export default function OrderDetail() {
-  useRequireAuth()
-
   const params = useParams<{ orderNo?: string }>()
   const state = useLocation().state as OrderLocationState | null
   const orderNo = params.orderNo ?? state?.orderNo
   const headingRef = useRef<HTMLHeadingElement>(null)
 
-  const { data: order, isLoading, isError, error, refetch } = useQuery({
+  const { data: order, error, refetch } = useQuery({
     queryKey: ['order', orderNo],
     queryFn: ({ signal }) => fetchOrderDetail(orderNo!, signal),
     enabled: Boolean(orderNo),
   })
+  const { data: writable } = useQuery({
+    queryKey: ['my-reviews', 'writable'],
+    queryFn: ({ signal }) => fetchWritableProducts(signal),
+    enabled: order?.status === 'PAID',
+  })
   const justOrdered = state?.justOrdered === true && order?.status === 'PAID'
   usePageTitle(justOrdered ? '주문 완료' : '주문 상세')
 
-  if (isLoading) {
-    return (
-      <div className={styles.page}>
-        <div className="app-container">
-          <div className={`${styles.skeleton} skeleton-shimmer`} aria-busy="true" aria-label="주문 정보를 불러오는 중" />
-        </div>
-      </div>
-    )
-  }
-
   if (!order) {
+    const history = <Link to="/orders" className="btn btn--outline">주문 내역으로 가기</Link>
     return (
-      <div className={styles.page}>
-        <div className="app-container error-state" role="alert">
-          <h1 className={styles.heading}>주문 정보를 불러오지 못했습니다</h1>
-          <p>{isError ? (error as Error).message : '주문 번호를 확인할 수 없습니다.'}</p>
-          {isError && <button type="button" className={styles.secondaryBtn} onClick={() => void refetch()}>다시 시도</button>}
-          <Link to="/orders" className={styles.textLink}>주문 내역으로 가기</Link>
-        </div>
+      <div className={`app-container ${styles.page}`}>
+        {!orderNo || isNotFound(error)
+          ? (
+            <EmptyState icon="box" torn heading="h1" title="찾을 수 없는 주문입니다" actions={history}>
+              <p>주문번호가 잘못되었거나 다른 계정으로 주문한 내역입니다.</p>
+            </EmptyState>
+            )
+          : error
+            ? <ErrorState title="주문 정보를 불러오지 못했습니다" heading="h1" error={error} onRetry={() => void refetch()} actions={history} />
+            : <div className={`${styles.skeleton} skeleton-shimmer`} aria-busy="true" aria-label="주문 정보를 불러오는 중" />}
       </div>
     )
   }
@@ -190,63 +192,67 @@ export default function OrderDetail() {
   const status = orderStatusInfo(order.status)
 
   return (
-    <div className={styles.page}>
-      <div className="app-container">
-        <header className={styles.header}>
-          {justOrdered
-            ? <ShoppingSteps current={3} />
-            : <Link to="/orders" className={styles.textLink}>주문 내역으로 가기</Link>}
-          <div className={styles.titleRow}>
-            <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
-              {justOrdered ? (IS_DEMO ? '데모 주문이 완료되었습니다' : '주문이 완료되었습니다') : '주문 상세'}
-            </h1>
-            <span role="status"><StatusBadge status={order.status} /></span>
-          </div>
-          <p className={styles.meta}>
-            {formatDate(order.createdAt)} · 주문번호 <span className={styles.orderNo}>{order.orderNo}</span>
-          </p>
-          {status.notice && <p className={styles.notice}>{status.notice}</p>}
-          {IS_DEMO && justOrdered && <p className={styles.notice}>데모이므로 실제 결제와 배송은 이루어지지 않습니다.</p>}
-        </header>
+    <div className={`app-container ${styles.page}`}>
+      <header className={styles.header}>
+        {justOrdered
+          ? <ShoppingSteps current={3} />
+          : <Link to="/orders" className={`text-link ${styles.back}`}><Icon name="left" size={16} />주문 내역</Link>}
+        <div className={styles.titleRow}>
+          <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
+            {justOrdered ? (IS_DEMO ? '데모 주문이 완료되었습니다' : '주문이 완료되었습니다') : '주문 상세'}
+          </h1>
+          <span role="status"><StatusBadge status={order.status} /></span>
+        </div>
+        <p className={styles.meta}>
+          {formatDate(order.createdAt)} · 주문번호 <span className={styles.orderNo}>{order.orderNo}</span>
+        </p>
+        {status.notice && <p className={styles.notice}>{status.notice}</p>}
+        {IS_DEMO && justOrdered && <p className={styles.notice}>데모이므로 실제 결제와 배송은 이루어지지 않습니다.</p>}
+      </header>
 
-        <div className={styles.layout}>
-          <div className={styles.main}>
-            <section className={styles.panel} aria-labelledby="items-title">
-              <h2 id="items-title" className={styles.sectionTitle}>주문 상품 {order.items.length}개</h2>
-              <ul className={styles.itemList}>
-                {order.items.map((item) => <OrderItemRow key={item.id} item={item} />)}
-              </ul>
+      <div className={styles.layout}>
+        <div className={styles.main}>
+          <section className="sheet" aria-labelledby="items-title">
+            <h2 id="items-title" className={`sheet__title ${styles.sectionTitle}`}>주문 상품 {order.items.length}개</h2>
+            <ul className={styles.itemList}>
+              {order.items.map((item) => (
+                <OrderItemRow
+                  key={item.id}
+                  item={item}
+                  canReview={writable?.some((product) => product.productId === item.productId) ?? false}
+                />
+              ))}
+            </ul>
+          </section>
+
+          {order.delivery && (
+            <section className="sheet" aria-labelledby="delivery-title">
+              <h2 id="delivery-title" className={`sheet__title ${styles.sectionTitle}`}>배송지</h2>
+              <address className={styles.delivery}>
+                <strong>{order.delivery.recipientName}</strong>
+                <span>
+                  ({order.delivery.zipcode}) {order.delivery.addressMain}
+                  {order.delivery.addressDetail ? ` ${order.delivery.addressDetail}` : ''}
+                </span>
+                <span>{order.delivery.phone}</span>
+              </address>
             </section>
+          )}
+        </div>
 
-            {order.delivery && (
-              <section className={styles.panel} aria-labelledby="delivery-title">
-                <h2 id="delivery-title" className={styles.sectionTitle}>배송지</h2>
-                <address className={styles.delivery}>
-                  <strong>{order.delivery.recipientName}</strong>
-                  <span>
-                    ({order.delivery.zipcode}) {order.delivery.addressMain}
-                    {order.delivery.addressDetail ? ` ${order.delivery.addressDetail}` : ''}
-                  </span>
-                  <span>{order.delivery.phone}</span>
-                </address>
-              </section>
+        <aside className={styles.side} aria-label="결제 금액과 주문 관리">
+          <Receipt order={order} />
+          <div className={styles.actions}>
+            {justOrdered
+              ? <Link to="/" className="btn btn--primary">쇼핑 계속하기</Link>
+              : <Reorder items={order.items} />}
+            {justOrdered && <Link to="/orders" className="btn btn--outline">주문 내역 보기</Link>}
+            {canCancelOrder(order.status) && (
+              // The cancel controls disappear, so focus moves to the updated order title.
+              <CancelOrder order={order} onCancelled={() => headingRef.current?.focus()} />
             )}
           </div>
-
-          <aside className={styles.side} aria-label="결제 금액과 주문 관리">
-            <Receipt order={order} />
-            <div className={styles.actions}>
-              {justOrdered
-                ? <Link to="/" className={styles.primaryBtn}>쇼핑 계속하기</Link>
-                : <Reorder items={order.items} />}
-              {justOrdered && <Link to="/orders" className={styles.secondaryBtn}>주문 내역 보기</Link>}
-              {canCancelOrder(order.status) && (
-                // The cancel controls disappear, so focus moves to the updated order title.
-                <CancelOrder order={order} onCancelled={() => headingRef.current?.focus()} />
-              )}
-            </div>
-          </aside>
-        </div>
+        </aside>
       </div>
     </div>
   )

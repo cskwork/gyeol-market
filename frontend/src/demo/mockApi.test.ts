@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { demoFetch, resetDemoState } from './mockApi'
+import { PRODUCT_TEXTS } from './productNotes'
 import { DEMO_ACCOUNT, DEMO_BRANDS, DEMO_CATEGORIES, DEMO_PRODUCTS } from './fixtures'
 
 type Envelope<T = any> = { success: boolean; data?: T; meta?: { page: number; size: number; total: number }; error?: { code: string } }
@@ -27,6 +28,7 @@ describe('demo fixtures stay in sync with the Flyway seed', () => {
     readFileSync(resolve(process.cwd(), '../src/main/resources/db/migration', name), 'utf8')
 
   const seed = migration('V2__catalog_seed.sql')
+  const notes = migration('V21__product_notes.sql')
   const values = (table: string) => {
     const match = seed.match(new RegExp(`INSERT INTO ${table} \\([^;]+?VALUES([\\s\\S]+?);`))
     expect(match, `seed table ${table}`).not.toBeNull()
@@ -36,10 +38,13 @@ describe('demo fixtures stay in sync with the Flyway seed', () => {
   it('has every seeded product with the same prices and catalog fields', () => {
     const rows = [...values('product').matchAll(/\((\d+), (\d+), '([^']+)', '([^']+)', (\d+), (\d+), (\d+)\)/g)]
     expect(rows).toHaveLength(13)
-    for (const [, id, brandId, name, description, base, sale, createdOrder] of rows) {
+    // V21 replaced the seeded one-line descriptions.
+    const descriptions = new Map([...notes.matchAll(/^    \((\d+), '([^']+)'\)/gm)].map(([, id, text]) => [Number(id), text]))
+    expect(descriptions.size).toBe(13)
+    for (const [, id, brandId, name, , base, sale, createdOrder] of rows) {
       const p = DEMO_PRODUCTS.find((x) => x.id === Number(id))
       expect(p, name).toBeDefined()
-      expect(p).toMatchObject({ brandId: Number(brandId), name, description, basePrice: Number(base), salePrice: Number(sale), createdOrder: Number(createdOrder) })
+      expect(p).toMatchObject({ brandId: Number(brandId), name, description: descriptions.get(Number(id)), basePrice: Number(base), salePrice: Number(sale), createdOrder: Number(createdOrder) })
       const categories = [...values('product_category').matchAll(/\((\d+), (\d+)\)/g)]
         .filter(([, productId]) => Number(productId) === p!.id).map(([, , categoryId]) => Number(categoryId))
       expect(p!.categoryIds).toEqual(categories)
@@ -47,6 +52,16 @@ describe('demo fixtures stay in sync with the Flyway seed', () => {
         .filter(([, , productId]) => Number(productId) === p!.id)
         .map(([, optionId, , optionName, price]) => ({ id: Number(optionId), name: optionName, price: Number(price) }))
       expect(p!.options).toEqual(options)
+    }
+  })
+
+  it('has the same buying information as the product_note rows', () => {
+    const rows = [...notes.matchAll(/\((\d+), '(SPEC|USAGE|CAUTION)', (\d+), (?:NULL|'([^']+)'), '([^']+)'\)/g)]
+    expect(rows.length).toBeGreaterThan(60)
+    const bodies = (id: number, kind: string) => rows.filter((row) => Number(row[1]) === id && row[2] === kind).map((row) => row[5])
+    for (const { id } of DEMO_PRODUCTS) {
+      const specs = rows.filter((row) => Number(row[1]) === id && row[2] === 'SPEC').map((row) => ({ label: row[4], body: row[5] }))
+      expect(PRODUCT_TEXTS[id].notes).toEqual({ specs, usage: bodies(id, 'USAGE'), cautions: bodies(id, 'CAUTION') })
     }
   })
 
@@ -234,5 +249,74 @@ describe('demo mock API', () => {
       expect((await call('POST', '/orders', { items: [{ productOptionId: 1, quantity: 1 }], deliveryAddressId: addr.env.data.id, usePointAmount }, { ...auth, 'Idempotency-Key': `points-${usePointAmount}` })).status).toBe(400)
     }
     expect((await call('GET', '/orders', undefined, auth)).env.data).toHaveLength(0)
+  })
+
+  async function buy(auth: Record<string, string>, optionId: number, key: string) {
+    const addr = await call('POST', '/me/addresses', { recipientName: '샘플', phone: '010-0000-0000', zipcode: '04524', addressMain: '샘플 주소', isDefault: false }, auth)
+    const { orderNo, paymentKey, amount } = (await call('POST', '/orders', { items: [{ productOptionId: optionId, quantity: 1 }], deliveryAddressId: addr.env.data.id }, { ...auth, 'Idempotency-Key': key })).env.data
+    await call('POST', '/payments/confirm', { orderNo, paymentKey: String(paymentKey), amount }, auth)
+    return orderNo as string
+  }
+
+  it('takes one review per paid product and updates ratings and the rating sort', async () => {
+    const auth = await login()
+    const review = { rating: 4, title: ' ', body: '  산뜻하고 흡수가 빨라요.  ' }
+    expect((await call('POST', '/products/3/reviews', review, auth)).env.error?.code).toBe('REVIEW_NOT_ALLOWED')
+    const orderNo = await buy(auth, 4, 'review')
+    expect((await call('GET', '/me/reviews/writable', undefined, auth)).env.data).toMatchObject([{ productId: 3 }])
+    expect((await call('POST', '/products/3/reviews', { ...review, body: '짧아요' }, auth)).status).toBe(400)
+
+    const saved = await call('POST', '/products/3/reviews', review, auth)
+    expect(saved.env.data).toMatchObject({ productId: 3, rating: 4, title: null, body: '산뜻하고 흡수가 빨라요.' })
+    expect((await call('POST', '/products/3/reviews', review, auth)).env.error?.code).toBe('REVIEW_ALREADY_WRITTEN')
+    expect((await call('GET', '/me/reviews/writable', undefined, auth)).env.data).toHaveLength(0)
+    expect((await call('GET', '/products/3')).env.data).toMatchObject({ rating: 4, reviewCount: 1 })
+    expect((await call('GET', '/products?sort=RATING')).env.data[0].productId).toBe(3)
+    expect((await call('GET', '/products/3/reviews')).env.data[0]).toMatchObject({ rating: 4, authorName: '데**' })
+
+    // Cancelling keeps the review, like the backend; a stranger cannot touch it.
+    await call('POST', '/payments/cancel', { orderNo }, auth)
+    const id = saved.env.data.id
+    const other = await call('POST', '/auth/login', { email: 'other@example.com', password: 'other1234' })
+    expect((await call('DELETE', `/me/reviews/${id}`, undefined, { Authorization: `Bearer ${other.env.data.accessToken}` })).status).toBe(404)
+    expect((await call('PATCH', `/me/reviews/${id}`, { ...review, rating: 2 }, auth)).env.data.rating).toBe(2)
+    expect((await call('DELETE', `/me/reviews/${id}`, undefined, auth)).status).toBe(200)
+    expect((await call('GET', '/products/3')).env.data).toMatchObject({ rating: 0, reviewCount: 0 })
+  })
+
+  it('edits and removes addresses while one stays the default', async () => {
+    const auth = await login()
+    const address = { recipientName: '샘플', phone: '010-0000-0000', zipcode: '04524', addressMain: '샘플 주소', isDefault: false }
+    const [a, b] = [await call('POST', '/me/addresses', address, auth), await call('POST', '/me/addresses', address, auth)].map((r) => r.env.data.id)
+    const defaults = async () => (await call('GET', '/me/addresses', undefined, auth)).env.data.filter((x: any) => x.isDefault).map((x: any) => x.id)
+    expect((await call('PATCH', `/me/addresses/${a}`, address, auth)).env.data.isDefault).toBe(true)
+    expect((await call('PATCH', `/me/addresses/${b}`, { ...address, phone: '1' }, auth)).status).toBe(400)
+    await call('PATCH', `/me/addresses/${b}`, { ...address, addressDetail: '101호', isDefault: true }, auth)
+    expect(await defaults()).toEqual([b])
+    await call('DELETE', `/me/addresses/${b}`, undefined, auth)
+    expect(await defaults()).toEqual([a])
+    expect((await call('DELETE', `/me/addresses/${b}`, undefined, auth)).status).toBe(404)
+  })
+
+  it.each(['{}', 'null', '[]', '"x"', '{"members":5,"orders":null,"carts":[]}', 'broken'])(
+    'survives damaged or older saved data: %s', async (raw) => {
+      localStorage.setItem('demo.state.v1', raw)
+      const auth = await login()
+      expect((await call('GET', '/me/reviews', undefined, auth)).env.data).toEqual([])
+      expect((await call('GET', '/cart', undefined, auth)).env.data.items).toEqual([])
+      expect((await call('GET', '/orders', undefined, auth)).env.data).toEqual([])
+    },
+  )
+
+  it('keeps the member, orders and cart of data saved before reviews existed', async () => {
+    const auth = await login()
+    await call('POST', '/cart/items', { productOptionId: 4, quantity: 2 }, auth)
+    const orderNo = await buy(auth, 5, 'old')
+    const state = JSON.parse(localStorage.getItem('demo.state.v1')!)
+    delete state.reviews
+    localStorage.setItem('demo.state.v1', JSON.stringify(state))
+    expect((await call('GET', '/cart', undefined, auth)).env.data.totalItemCount).toBe(2)
+    expect((await call('GET', '/orders', undefined, auth)).env.data[0].orderNo).toBe(orderNo)
+    expect((await call('GET', '/me/reviews/writable', undefined, auth)).env.data).toHaveLength(1)
   })
 })

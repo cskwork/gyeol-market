@@ -2,220 +2,108 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getMySummary } from '@/lib/mypage'
-import { usePageTitle } from '@/lib/usePageTitle'
-import { useRequireAuth } from '@/lib/useRequireAuth'
+import { fetchAddresses, listMyOrders } from '@/lib/orders'
+import { fetchWritableProducts } from '@/lib/reviews'
+import { useWishlistItems } from '@/lib/useWishlist'
+import ErrorState from '@/components/ErrorState/ErrorState'
+import { OrderRows } from '@/components/OrderRow/OrderRow'
+import AccountPage from './account/AccountPage'
 import styles from './MyPage.module.css'
 
-function formatKrw(n: number): string {
-  return n.toLocaleString('ko-KR')
-}
-
-interface StatCardProps {
-  label: string
-  value: string | number
-  unit?: string
-  accentColor?: string
-}
-
-function StatCard({ label, value, unit, accentColor }: StatCardProps) {
+function Block({ title, to, more, children }: { title: string; to: string; more: string; children: ReactNode }) {
   return (
-    <div className={styles.statCard}>
-      <span className={styles.statValue} style={accentColor ? { color: accentColor } : undefined}>
-        {value}
-        {unit && <span className={styles.statUnit}>{unit}</span>}
-      </span>
-      <span className={styles.statLabel}>{label}</span>
-    </div>
-  )
-}
-
-interface NavCardProps {
-  to: string
-  icon: ReactNode
-  title: string
-  desc: string
-}
-
-function NavCard({ to, icon, title, desc }: NavCardProps) {
-  return (
-    <Link to={to} className={styles.navCard} aria-label={`${title} 페이지로 이동`}>
-      <span className={styles.navIcon} aria-hidden="true">{icon}</span>
-      <span className={styles.navText}>
-        <span className={styles.navTitle}>{title}</span>
-        <span className={styles.navDesc}>{desc}</span>
-      </span>
-      <svg
-        className={styles.navArrow}
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <polyline points="9 18 15 12 9 6" />
-      </svg>
-    </Link>
-  )
-}
-
-function GradeBadge({ grade }: { grade: string }) {
-  return (
-    <span className={styles.gradeBadge} aria-label={`회원 등급: ${grade}`}>
-      {grade}
-    </span>
-  )
-}
-
-function SummarySkeleton() {
-  return (
-    <div className={styles.skeletonWrap} aria-busy="true" aria-label="마이페이지 로딩 중">
-      <div className={`${styles.skeletonBlock} skeleton-shimmer`} style={{ height: 120, borderRadius: 12 }} />
-      <div className={styles.skeletonStatRow}>
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={`${styles.skeletonStat} skeleton-shimmer`} />
-        ))}
+    <section className={styles.block} aria-label={title}>
+      <div className={styles.head}>
+        <h2>{title}</h2>
+        <Link to={to} className="text-link">{more}</Link>
       </div>
-      <div className={`${styles.skeletonBlock} skeleton-shimmer`} style={{ height: 56, borderRadius: 12, marginTop: 8 }} />
-      <div className={`${styles.skeletonBlock} skeleton-shimmer`} style={{ height: 56, borderRadius: 12 }} />
-      <div className={`${styles.skeletonBlock} skeleton-shimmer`} style={{ height: 56, borderRadius: 12 }} />
-    </div>
+      {children}
+    </section>
   )
 }
 
+/** Account home: what happened last and what can be done next. */
 export default function MyPage() {
-  useRequireAuth()
-  usePageTitle('마이페이지')
+  const summary = useQuery({ queryKey: ['my-summary'], queryFn: ({ signal }) => getMySummary(signal) })
+  const orders = useQuery({ queryKey: ['myOrders', 'recent'], queryFn: ({ signal }) => listMyOrders({ size: 3 }, signal) })
+  const writable = useQuery({ queryKey: ['my-reviews', 'writable'], queryFn: ({ signal }) => fetchWritableProducts(signal) })
+  const addresses = useQuery({ queryKey: ['addresses'], queryFn: ({ signal }) => fetchAddresses(signal) })
+  const wishlist = useWishlistItems()
 
-  const { data: summary, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['my-summary'],
-    queryFn: ({ signal }) => getMySummary(signal),
-  })
-
-  if (isLoading) {
+  const queries = [summary, orders, writable, addresses, wishlist]
+  const failed = queries.find((query) => query.isError)
+  if (failed) {
     return (
-      <div className={styles.page}>
-        <div className="app-container">
-          <SummarySkeleton />
-        </div>
-      </div>
+      <AccountPage title="마이페이지">
+        <ErrorState
+          title="마이페이지를 불러오지 못했습니다"
+          error={failed.error}
+          onRetry={() => queries.forEach((query) => { if (query.isError) void query.refetch() })}
+        />
+      </AccountPage>
+    )
+  }
+  if (!summary.data || !orders.data || !writable.data || !addresses.data || !wishlist.data) {
+    return (
+      <AccountPage title="마이페이지">
+        <div className={`${styles.skeleton} skeleton-shimmer`} aria-busy="true" aria-label="마이페이지를 불러오는 중" />
+      </AccountPage>
     )
   }
 
-  if (isError || !summary) {
-    return (
-      <div className={styles.page}>
-        <div className="app-container">
-          <div className="error-state" role="alert">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-            <p>마이페이지를 불러오지 못했습니다.</p>
-            {error instanceof Error && (
-              <p style={{ fontSize: '0.875rem', color: 'var(--grey-500)' }}>{error.message}</p>
-            )}
-            <button
-              type="button"
-              className={styles.retryBtn}
-              onClick={() => void refetch()}
-            >
-              다시 시도
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Older backends omit name; fall back to the generic greeting.
-  const memberName = typeof summary.name === 'string' ? summary.name.trim() : ''
+  const address = addresses.data.find((candidate) => candidate.isDefault)
+  const wished = wishlist.data.data
 
   return (
-    <div className={styles.page}>
-      <div className="app-container">
-        {/* Profile header */}
-        <header className={styles.profileHeader}>
-          <div className={styles.avatarWrap} aria-hidden="true">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-            </svg>
-          </div>
-          <div className={styles.profileInfo}>
-            <div className={styles.gradeRow}>
-              <GradeBadge grade={summary.gradeName} />
-            </div>
-            <p className={styles.welcomeText}>안녕하세요, {memberName ? `${memberName}님` : '회원님'}!</p>
-          </div>
-        </header>
+    <AccountPage title="마이페이지">
+      <Block title="최근 주문" to={orders.data.data.length > 0 ? '/orders' : '/search'} more={orders.data.data.length > 0 ? '전체 보기' : '상품 둘러보기'}>
+        {orders.data.data.length > 0
+          ? <OrderRows orders={orders.data.data} label="최근 주문" />
+          : <p className={styles.none}>아직 주문이 없습니다.{summary.data.usableCouponCount > 0 && ` 받은 쿠폰 ${summary.data.usableCouponCount}장을 첫 주문에 쓸 수 있습니다.`}</p>}
+      </Block>
 
-        {/* Stats row */}
-        <section className={styles.statsSection} aria-label="회원 혜택 현황">
-          <StatCard
-            label="포인트"
-            value={formatKrw(summary.pointBalance)}
-            unit="P"
-            accentColor="var(--action)"
-          />
-          <div className={styles.statDivider} aria-hidden="true" />
-          <StatCard
-            label="쿠폰"
-            value={summary.usableCouponCount}
-            unit="장"
-            accentColor="var(--coupon-blue)"
-          />
-          <div className={styles.statDivider} aria-hidden="true" />
-          <StatCard
-            label="주문"
-            value={summary.totalOrderCount}
-            unit="건"
-          />
-        </section>
+      {writable.data.length > 0 && (
+        <Block title="리뷰를 기다리는 상품" to="/mypage/reviews" more="전체 보기">
+          <ul className={styles.review}>
+            {writable.data.slice(0, 2).map((product) => (
+              <li key={product.productId}>
+                <span className="thumb" aria-hidden="true">{product.thumbnailUrl && <img src={product.thumbnailUrl} alt="" />}</span>
+                <span className={styles.productName}>{product.productName}</span>
+                <Link to={`/mypage/reviews?write=${product.productId}`} className="btn btn--outline btn--small">리뷰 쓰기</Link>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
 
-        {/* Navigation cards */}
-        <nav className={styles.navSection} aria-label="마이페이지 메뉴">
-          <NavCard
-            to="/orders"
-            icon={
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-                <rect x="9" y="3" width="6" height="4" rx="1" />
-                <line x1="9" y1="12" x2="15" y2="12" />
-                <line x1="9" y1="16" x2="13" y2="16" />
-              </svg>
-            }
-            title="주문 내역"
-            desc={`총 ${summary.totalOrderCount}건의 주문`}
-          />
-          <NavCard
-            to="/wishlist"
-            icon={
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
-            }
-            title="찜 목록"
-            desc="관심 상품을 모아보세요"
-          />
-          <NavCard
-            to="/cart"
-            icon={
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="20" cy="21" r="1" />
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-              </svg>
-            }
-            title="장바구니"
-            desc="담아둔 상품을 확인하세요"
-          />
-        </nav>
+      <div className={styles.pair}>
+        <Block title="기본 배송지" to="/mypage/addresses" more={address ? '관리' : '추가'}>
+          {address
+            ? (
+              <address className={styles.address}>
+                <strong>{address.recipientName}</strong>
+                <span>({address.zipcode}) {address.addressMain} {address.addressDetail}</span>
+                <span>{address.phone}</span>
+              </address>
+              )
+            : <p className={styles.none}>저장해두면 주문할 때 바로 고를 수 있습니다.</p>}
+        </Block>
+        <Block title="찜한 상품" to={wished.length > 0 ? '/wishlist' : '/search'} more={wished.length > 0 ? `${wished.length}개 모두 보기` : '상품 둘러보기'}>
+          {wished.length > 0
+            ? (
+              <ul className={styles.wished}>
+                {wished.slice(0, 4).map((item) => (
+                  <li key={item.productId}>
+                    <Link to={`/products/${item.productId}`} className="thumb" aria-label={item.productName}>
+                      {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              )
+            : <p className={styles.none}>상품의 하트를 누르면 여기에 모입니다.</p>}
+        </Block>
       </div>
-    </div>
+    </AccountPage>
   )
 }

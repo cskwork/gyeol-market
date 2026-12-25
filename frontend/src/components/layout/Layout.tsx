@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Header from './Header'
 import Footer from './Footer'
+import ErrorBoundary from '@/components/ErrorBoundary/ErrorBoundary'
 import styles from './Layout.module.css'
 
 export default function Layout() {
@@ -16,7 +17,7 @@ export default function Layout() {
       <a href="#main-content" className="skip-link">본문으로 바로가기</a>
       <Header />
       <main id="main-content" tabIndex={-1} className={styles.main}>
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary>
       </main>
       <Footer />
     </>

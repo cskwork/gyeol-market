@@ -137,7 +137,7 @@ class BackendIntegrationTest extends EmbeddedDatabase {
                         jdbc.queryForObject(
                                 "select count(*) from flyway_schema_history where success",
                                 Integer.class))
-                .isEqualTo(18);
+                .isEqualTo(20);
         assertThat(jdbc.queryForObject("select count(*) from brand", Integer.class)).isEqualTo(7);
         assertThat(jdbc.queryForObject("select count(*) from category", Integer.class))
                 .isEqualTo(3);
@@ -590,7 +590,7 @@ class BackendIntegrationTest extends EmbeddedDatabase {
                         .isNotBlank();
             }
         }
-        assertThat(operations).isEqualTo(32);
+        assertThat(operations).isEqualTo(39);
         assertThat(
                         document.at(
                                         "/paths/~1api~1auth~1login/post/responses/429/headers/Retry-After")

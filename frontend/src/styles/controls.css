@@ -1,0 +1,307 @@
+/* Controls and surfaces every page shares: buttons, form fields, chips, white
+ * sheets and the torn-off receipt. Page modules only place them. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-3) var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 0.9375rem;
+  font-weight: var(--fw-semibold);
+  line-height: 1.35;
+  text-align: center;
+  transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--action);
+  color: var(--white);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--action-strong);
+}
+
+.btn--outline {
+  border-color: var(--grey-300);
+  background: var(--white);
+  color: var(--ink-900);
+}
+
+.btn--outline:hover:not(:disabled) {
+  border-color: var(--action);
+  color: var(--action-strong);
+}
+
+.btn--dark {
+  background: var(--ink-900);
+  color: var(--white);
+}
+
+.btn--dark:hover:not(:disabled) {
+  background: var(--ink-700);
+}
+
+.btn--small {
+  min-height: var(--touch-target);
+  padding-inline: var(--space-5);
+  font-size: 0.875rem;
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  color: var(--action);
+  font-size: 0.875rem;
+  font-weight: var(--fw-semibold);
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+/* Chips: one choice out of a short list (category, status, keyword). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--grey-300);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink-700);
+  font-size: 0.875rem;
+  font-weight: var(--fw-medium);
+  transition: border-color var(--dur-base), background var(--dur-base), color var(--dur-base);
+}
+
+@media (max-width: 479px) {
+  .chips {
+    gap: 6px;
+  }
+
+  .chip {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+
+.chip:hover {
+  border-color: var(--action);
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-current] {
+  border-color: var(--ink-900);
+  background: var(--ink-900);
+  color: var(--white);
+  font-weight: var(--fw-semibold);
+}
+
+.chip__swatch {
+  width: 9px;
+  height: 12px;
+  border-radius: 0 0 3px 3px;
+  background: var(--pouch);
+}
+
+/* Form fields */
+.field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field__label {
+  font-size: 0.875rem;
+  font-weight: var(--fw-semibold);
+  color: var(--ink-900);
+}
+
+.field__input {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--grey-300);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--ink-900);
+  font-size: 1rem;
+}
+
+.field__input:hover {
+  border-color: var(--grey-500);
+}
+
+.field__input:focus-visible {
+  border-color: var(--action);
+  outline: 2px solid var(--action);
+  outline-offset: 0;
+  border-radius: var(--radius-md);
+}
+
+.field__input::placeholder {
+  color: var(--grey-500);
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+textarea.field__input {
+  min-height: 120px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.field__hint {
+  word-break: keep-all;
+  font-size: 0.875rem;
+  color: var(--grey-500);
+}
+
+.form-error {
+  color: var(--error);
+  font-size: 0.875rem;
+  font-weight: var(--fw-medium);
+}
+
+.checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-target);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.checkbox-row input,
+input[type='checkbox'],
+input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+/* White sheet for a group of related content. */
+.sheet {
+  padding: var(--space-6) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+}
+
+@media (min-width: 768px) {
+  .sheet {
+    padding: var(--space-7);
+  }
+}
+
+.sheet__title {
+  font-size: 1.125rem;
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+}
+
+.sheet__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+/* Receipt: torn off the same crimped strip as the product cards. */
+.receipt {
+  position: relative;
+  margin-top: 6px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.receipt::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0 auto;
+  height: 6px;
+  background: var(--crimp-paper);
+  pointer-events: none;
+}
+
+.amounts {
+  display: grid;
+  gap: var(--space-4);
+  font-size: 0.9375rem;
+}
+
+.amounts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.amounts dt {
+  color: var(--grey-500);
+}
+
+.amounts__off {
+  color: var(--sale-red);
+}
+
+.amounts > .amounts__total {
+  padding-top: var(--space-5);
+  border-top: 1.5px dashed var(--grey-300);
+}
+
+.amounts__total dt {
+  color: var(--ink-900);
+  font-weight: var(--fw-bold);
+}
+
+.amounts__total dd {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 1.1;
+}
+
+/* Product photo in a list row. */
+.thumb {
+  display: block;
+  width: 72px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--foil);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

@@ -111,7 +111,8 @@ public class CatalogService implements CatalogApi {
                                         .thenComparingLong(Category::id))
                         .map(c -> new CategoryPath(c.id(), c.name(), c.slug()))
                         .toList();
-        return ProductDetail.from(product, store.options(id), store.images(id), paths);
+        return ProductDetail.from(
+                product, store.options(id), store.images(id), paths, Notes.from(store.notes(id)));
     }
 
     public Page<Review> reviews(long productId, PageQuery page) {

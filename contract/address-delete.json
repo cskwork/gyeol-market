@@ -1,0 +1,8 @@
+{
+  "method": "DELETE",
+  "path": "/api/me/addresses/10001",
+  "status": 200,
+  "body": {
+    "success": true
+  }
+}

@@ -6,8 +6,8 @@ A health & beauty storefront with a Spring Boot modular-monolith backend: catalo
 
 ## Background
 
-- **Storefront** (`frontend/`, React 18 + Vite + TanStack Query): the original repository was lost, so the storefront was recovered from its 2026-10-10 Vercel deployment and imported unchanged (first commit, `c67b833`). It has since gained a cart for visitors who are not signed in, order cancellation and reordering.
-- **Backend** (`src/`, Java 21, Spring Boot 4.1.2, Spring Modulith 2.1.2, PostgreSQL): rebuilt from scratch to serve exactly the API the recovered storefront calls. All 30 recovered operations are implemented, plus order cancellation and a payment-provider webhook. Shared JSON fixtures in [`contract/`](contract/README.md) pin the wire format on both sides.
+- **Storefront** (`frontend/`, React 18 + Vite + TanStack Query): the original repository was lost, so the storefront was recovered from its 2026-10-10 Vercel deployment and imported unchanged (first commit, `c67b833`). It has since gained a cart for visitors who are not signed in, ordering a selection of cart lines, order cancellation and reordering, purchase-verified reviews, an address book, a coupon page and a skincare routine that goes into the cart in one step.
+- **Backend** (`src/`, Java 21, Spring Boot 4.1.2, Spring Modulith 2.1.2, PostgreSQL): rebuilt from scratch to serve exactly the API the recovered storefront calls. All 30 recovered operations are implemented, plus order cancellation, reviews, address editing and a payment-provider webhook. Shared JSON fixtures in [`contract/`](contract/README.md) pin the wire format on both sides.
 - **Demo:** the public site runs the storefront's in-browser mock API (`npm run build:demo`). The backend is not hosted anywhere.
 
 ## Architecture
@@ -27,16 +27,20 @@ flowchart LR
         ADDR[address]
         CPN[coupon]
         WISH[wishlist]
+        REV[review]
         ORD[order]
         PAY[payment]
         REG[("event publication registry<br/>(transactional outbox)")]
         GW{{"PaymentGateway port"}}
     end
-    DB[("PostgreSQL<br/>Flyway V1-V19")]
+    DB[("PostgreSQL<br/>Flyway V1-V21")]
     PSP["Payment provider"]
 
     UI -->|"/api, /images"| WEB
-    WEB --> CAT & SRCH & MEM & CART & ADDR & CPN & WISH & ORD & PAY
+    WEB --> CAT & SRCH & MEM & CART & ADDR & CPN & WISH & ORD & PAY & REV
+    REV -->|CatalogReviewApi| CAT
+    REV -->|PurchaseApi| ORD
+    REV -->|MemberApi| MEM
     ORD --> CAT & MEM & CART & ADDR & CPN
     PAY -->|OrderApi| ORD
     PAY --> GW --> PSP
@@ -49,7 +53,7 @@ flowchart LR
     App --> DB
 ```
 
-Ten Modulith modules live under `src/main/java/io/github/cskwork/lunepick/`. Each exposes a small root-level API (`OrderApi`, `CatalogStockApi`, `CouponApi`, ...) or an event; implementation stays in `internal`, and `ModuleArchitectureTest` fails the build on boundary violations. Details: [docs/architecture.md](docs/architecture.md).
+Eleven Modulith modules live under `src/main/java/io/github/cskwork/lunepick/`. Each exposes a small root-level API (`OrderApi`, `CatalogStockApi`, `CouponApi`, ...) or an event; implementation stays in `internal`, and `ModuleArchitectureTest` fails the build on boundary violations. Details: [docs/architecture.md](docs/architecture.md).
 
 ## Key engineering decisions
 
@@ -90,20 +94,20 @@ cd frontend && npm ci && npm run dev:demo      # or: npm run build:demo
 
 ## Testing
 
-Results of one full run on **2026-12-23**, except the end-to-end smoke, which last ran on 2026-10-28, before order cancellation was added:
+Results of one full run on **2026-12-25**, except the end-to-end smoke, which last ran on 2026-10-28, before order cancellation was added:
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend, all layers | `./mvnw -B clean verify` | **378 tests, 0 failures, 0 errors, 0 skipped**, BUILD SUCCESS |
-| &nbsp;&nbsp;integration (embedded PostgreSQL) | | 131 |
-| &nbsp;&nbsp;application services | | 113 |
-| &nbsp;&nbsp;domain | | 49 |
-| &nbsp;&nbsp;web | | 46 |
+| Backend, all layers | `./mvnw -B clean verify` | **401 tests, 0 failures, 0 errors, 0 skipped**, BUILD SUCCESS |
+| &nbsp;&nbsp;integration (embedded PostgreSQL) | | 136 |
+| &nbsp;&nbsp;application services | | 119 |
+| &nbsp;&nbsp;domain | | 55 |
+| &nbsp;&nbsp;web | | 52 |
 | &nbsp;&nbsp;configuration, security, persistence and other | | 37 |
 | &nbsp;&nbsp;architecture (Modulith boundaries) | | 2 |
-| Line coverage (JaCoCo, gated packages) | part of `verify` | **98.5%** (2,031 / 2,061 lines); build gate is 80% |
+| Line coverage (JaCoCo, gated packages) | part of `verify` | **98.7%** (2,212 / 2,242 lines); build gate is 80% |
 | Formatting | part of `verify` (Spotless, google-java-format AOSP) | pass |
-| Frontend unit and contract tests | `cd frontend && npm test` | **182 passed, 0 failed, 0 skipped** (10 files) |
+| Frontend unit and contract tests | `cd frontend && npm test` | **248 passed, 0 failed, 0 skipped** (14 files) |
 | Frontend typecheck and builds | `npm run typecheck`, `npm run build`, `npm run build:demo` | pass |
 | Dependency audit | `npm audit` | 0 vulnerabilities |
 | End-to-end smoke | `scripts/smoke_checkout.py` (local PostgreSQL, packaged jar, Vite proxy) | pass: 30/30 storefront routes, payment 422/200, expiry release, 409 after expiry, signed webhook review, 429 with `Retry-After` |
@@ -115,6 +119,7 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `./mvnw -B veri
 ## Limitations
 
 - **Payments are faked.** Only `FakePaymentGateway` exists (local/test profiles). A real adapter must provide idempotent confirm/cancel, bounded timeouts and provider reconciliation. Cancelling a paid order refunds it in full through the same port; partial cancellation and returns are not implemented.
+- **Reviews are text only.** One review per member and product, written after a paid order; there is no photo upload, moderation or helpful vote.
 - **Backend is not hosted.** The live demo exercises the storefront and its mock API only; the mock allows looser numeric input, has unlimited seed inventory, no distributed rate limiter and no webhook.
 - **Single region, single database.** Rate limits, locks and the outbox all rely on one PostgreSQL instance.
 - **Payment confirmation holds a DB connection and the order row lock during the provider call.** Pool sizing and provider timeouts must account for that; a two-phase pending-capture design is the documented alternative.
@@ -125,4 +130,4 @@ More operational detail: [docs/backend-notes.md](docs/backend-notes.md). Module 
 
 ## 한국어 요약
 
-루네픽은 헬스·뷰티 커머스(카탈로그, 검색, 장바구니, 쿠폰, 주문, 결제) 프로젝트입니다. 원래 저장소가 유실되어 React 스토어프런트는 2026-10-10 Vercel 배포본에서 복구했고, 백엔드는 그 스토어프런트가 호출하는 API에 정확히 맞춰 Java 21·Spring Boot 4·Spring Modulith·PostgreSQL로 새로 만들었습니다. 핵심은 동시성 정합성입니다. 멱등 주문 생성, 고정된 락 순서로 하는 재고·포인트·쿠폰 예약, 결제 승인을 커밋 직전 마지막에 호출하고 롤백 시 보상 및 `NEEDS_REVIEW` 기록, 리프레시 토큰 회전과 패밀리 폐기, 아웃박스와 `SKIP LOCKED` 검색 색인 큐를 구현했습니다. 2026-10-28 기준 백엔드 테스트 366개, 프런트엔드 테스트 160개가 모두 통과했고 라인 커버리지는 98.5%입니다. 공개 데모는 브라우저 내 목 API로 동작하며 백엔드는 호스팅하지 않습니다.
+루네픽은 헬스·뷰티 커머스(카탈로그, 검색, 장바구니, 쿠폰, 주문, 결제) 프로젝트입니다. 원래 저장소가 유실되어 React 스토어프런트는 2026-10-10 Vercel 배포본에서 복구했고, 백엔드는 그 스토어프런트가 호출하는 API에 정확히 맞춰 Java 21·Spring Boot 4·Spring Modulith·PostgreSQL로 새로 만들었습니다. 핵심은 동시성 정합성입니다. 멱등 주문 생성, 고정된 락 순서로 하는 재고·포인트·쿠폰 예약, 결제 승인을 커밋 직전 마지막에 호출하고 롤백 시 보상 및 `NEEDS_REVIEW` 기록, 리프레시 토큰 회전과 패밀리 폐기, 아웃박스와 `SKIP LOCKED` 검색 색인 큐를 구현했습니다. 구매한 회원만 쓸 수 있는 리뷰, 배송지 관리, 장바구니 선택 주문도 제공합니다. 2026-12-25 기준 백엔드 테스트 401개, 프런트엔드 테스트 248개가 모두 통과했고 라인 커버리지는 98.7%입니다. 공개 데모는 브라우저 내 목 API로 동작하며 백엔드는 호스팅하지 않습니다.

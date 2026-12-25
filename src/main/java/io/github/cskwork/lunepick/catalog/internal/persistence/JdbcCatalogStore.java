@@ -129,6 +129,10 @@ public class JdbcCatalogStore implements CatalogStore {
             case "POPULAR" ->
                     "COALESCE(round((p.base_price - p.sale_price) / NULLIF(p.base_price, 0) * 100,"
                             + " 1), 0) DESC, p.id ASC";
+            case "RATING" ->
+                    """
+                    (SELECT AVG(v.rating) FROM product_review v WHERE v.product_id = p.id) DESC NULLS LAST,
+                    (SELECT COUNT(*) FROM product_review v WHERE v.product_id = p.id) DESC, p.id ASC""";
             default -> "p.id ASC";
         };
     }
@@ -205,11 +209,24 @@ public class JdbcCatalogStore implements CatalogStore {
     }
 
     @Override
+    public List<Note> notes(long productId) {
+        return jdbc.sql(
+                        """
+                        SELECT kind, label, body FROM product_note WHERE product_id = :id
+                         ORDER BY kind, position
+                        """)
+                .param("id", productId)
+                .query(Note.class)
+                .list();
+    }
+
+    @Override
     public List<Review> reviews(long productId, int offset, int size) {
         return jdbc
                 .sql(
                         """
-                        SELECT id, product_id, rating, title, content AS body, image_urls::text, created_at
+                        SELECT id, product_id, rating, title, content AS body, image_urls::text, created_at,
+                               author_name
                           FROM product_review WHERE product_id = :id ORDER BY created_at DESC, id DESC
                          LIMIT :size OFFSET :offset
                         """)
@@ -232,7 +249,8 @@ public class JdbcCatalogStore implements CatalogStore {
                                                 : List.of(
                                                         mapper.readValue(
                                                                 row.imageUrls(), String[].class)),
-                                        row.createdAt()))
+                                        row.createdAt(),
+                                        row.authorName()))
                 .toList();
     }
 
@@ -243,7 +261,8 @@ public class JdbcCatalogStore implements CatalogStore {
             String title,
             String body,
             String imageUrls,
-            OffsetDateTime createdAt) {}
+            OffsetDateTime createdAt,
+            String authorName) {}
 
     @Override
     public long reviewCount(long productId) {

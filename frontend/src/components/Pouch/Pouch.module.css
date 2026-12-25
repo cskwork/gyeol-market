@@ -1,0 +1,87 @@
+/* A sealed sheet-mask pouch: scalloped seal, dashed heat-seal line, tear notch.
+ * Lettering rule: only large display type sits on the colour itself; small text
+ * goes into a white label, because aqua, rose and marigold cannot carry it. */
+.pouch {
+  --pouch-ink: var(--white);
+  position: relative;
+  color: var(--pouch-ink);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 42%),
+    var(--pouch, var(--pouch-violet));
+  border-radius: 4px 4px 22px 22px;
+  -webkit-mask: var(--crimp);
+  mask: var(--crimp);
+}
+
+.pouch[data-pouch='aqua'],
+.pouch[data-pouch='marigold'] {
+  --pouch-ink: var(--ink-900);
+}
+
+.pouch::before {
+  content: '';
+  position: absolute;
+  inset: 21px 0 auto;
+  border-top: 1.5px dashed color-mix(in srgb, var(--pouch-ink) 40%, transparent);
+}
+
+.pouch::after {
+  content: '';
+  position: absolute;
+  top: 32px;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--foil);
+}
+
+/* Small pouch used in empty, error and not-found states. */
+.art {
+  width: 108px;
+  height: 132px;
+  padding: 34px 14px 14px;
+  border-radius: 3px 3px 16px 16px;
+}
+
+.window {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--pouch-deep, var(--pouch-violet-deep));
+}
+
+/* Torn open: the seal strip hangs beside the pouch. */
+.torn {
+  position: relative;
+  width: 108px;
+  height: 150px;
+  padding-top: 18px;
+}
+
+.torn .strip {
+  position: absolute;
+  top: 0;
+  right: -14px;
+  width: 104px;
+  height: 20px;
+  border-radius: 0 0 3px 3px;
+  background: var(--pouch, var(--pouch-violet));
+  -webkit-mask: var(--crimp);
+  mask: var(--crimp);
+  rotate: 9deg;
+}
+
+.torn .art {
+  padding-top: 20px;
+  -webkit-mask: none;
+  mask: none;
+  clip-path: polygon(0 7%, 12% 3%, 27% 8%, 41% 2%, 58% 7%, 73% 1%, 88% 6%, 100% 2%, 100% 100%, 0 100%);
+}
+
+.torn .art::before,
+.torn .art::after {
+  display: none;
+}

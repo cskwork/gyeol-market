@@ -15,5 +15,12 @@ public interface AddressStore {
 
     void clearDefault(long memberId);
 
+    void update(long memberId, long addressId, CreateAddress request, boolean isDefault);
+
+    void delete(long memberId, long addressId);
+
+    /** Makes the oldest remaining address the default. */
+    void promoteOldest(long memberId);
+
     Address create(long memberId, CreateAddress request, boolean isDefault);
 }

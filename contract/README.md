@@ -23,6 +23,8 @@ Order creation requires an `Idempotency-Key` header. Parser tests use an explici
 
 `error-rate-limited.json` adds optional `expectedHeaders` to describe the `Retry-After` response header. Its example value is `1`; a live limiter's remaining wait is dynamic, so integration checks validate a positive integer rather than that literal value. Response bodies retain the standard envelope.
 
+`product-detail.json` includes additive `notes` (specifications, usage steps and cautions). `review-*.json`, `my-reviews.json` and `reviews-writable.json` cover writing, editing and deleting a member's own review; public reviews carry a masked `authorName`. `address-update.json` and `address-delete.json` cover the address book.
+
 `payment-cancel.json` cancels a paid order and returns its state; repeating the request returns the same body.
 
 `error-invalid-order-state.json` represents a 409 `INVALID_ORDER_STATE` when confirming an expired checkout. Backend integration tests expire a real order before asserting the fixture. The frontend parser propagates the error without authentication refresh or payment retry; the demo has no expiry scheduler and its distinct successful behavior is pinned explicitly.

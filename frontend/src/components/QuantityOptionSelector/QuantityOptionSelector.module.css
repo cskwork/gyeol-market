@@ -1,154 +1,98 @@
 .root {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: grid;
+  gap: var(--space-5);
 }
 
-/* Option dropdown */
-.dropdownWrap {
-  position: relative;
+.options {
+  min-width: 0;
+  padding: 0;
+  border: 0;
 }
 
-.dropdownLabel {
-  font-size: 0.875rem;
-  font-weight: var(--fw-medium);
-  color: var(--ink-700);
-  margin-bottom: var(--space-2);
-  display: block;
+.options legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: var(--fw-bold);
 }
 
-.dropdown {
-  width: 100%;
-  appearance: none;
-  padding: var(--space-4) 36px var(--space-4) var(--space-4);
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--space-3);
+}
+
+.choice {
+  display: grid;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--grey-300);
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  color: var(--ink-900);
+  border-radius: var(--radius-md);
   background: var(--white);
-  cursor: pointer;
-  font-family: var(--font-sans);
-  outline: none;
-  transition: border-color var(--dur-fast) var(--ease-out);
+  text-align: left;
+  transition: border-color var(--dur-fast), background var(--dur-fast);
 }
 
-.dropdown:hover,
-.dropdown:focus-visible {
-  border-color: var(--ink-700);
+.choice:hover:not(:disabled) {
+  border-color: var(--action);
 }
 
-.dropdownChevron {
-  position: absolute;
-  right: var(--space-4);
-  bottom: 50%;
-  transform: translateY(50%);
-  pointer-events: none;
+.choice[aria-pressed='true'] {
+  border-color: var(--action);
+  background: var(--action-tint);
+  box-shadow: inset 0 0 0 1px var(--action);
+}
+
+.choice:disabled {
+  background: var(--foil);
   color: var(--grey-500);
+  cursor: not-allowed;
 }
 
-/* Selected option rows */
+.choiceName {
+  font-weight: var(--fw-bold);
+}
+
+.choicePrice,
+.choiceStock {
+  font-size: 0.875rem;
+  color: var(--ink-700);
+}
+
 .selectedList {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-3);
 }
 
 .selectedRow {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--grey-100);
-  border-radius: var(--radius-sm);
-}
-
-.selectedHeader {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
 }
 
 .selectedName {
-  font-size: 0.875rem;
-  font-weight: var(--fw-medium);
-  color: var(--ink-700);
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 56px;
+  font-weight: var(--fw-semibold);
+}
+
+.subtotal {
+  min-width: 84px;
+  font-weight: var(--fw-bold);
+  text-align: right;
 }
 
 .removeBtn {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: var(--touch-target);
   height: var(--touch-target);
-  margin: calc(var(--space-3) * -1);
+  margin-right: calc(var(--space-4) * -1);
   color: var(--grey-500);
-  border-radius: var(--radius-sm);
-  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .removeBtn:hover {
   color: var(--ink-900);
-}
-
-/* Qty stepper + subtotal */
-.stepperRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  border: 1px solid var(--grey-200);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.stepBtn {
-  width: var(--touch-target);
-  height: var(--touch-target);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.125rem;
-  color: var(--ink-700);
-  transition: background var(--dur-fast) var(--ease-out);
-  font-weight: var(--fw-medium);
-  user-select: none;
-}
-
-.stepBtn:hover:not(:disabled) {
-  background: var(--grey-100);
-}
-
-.stepBtn:disabled {
-  color: var(--grey-300);
-  cursor: not-allowed;
-}
-
-.stepCount {
-  width: 40px;
-  height: var(--touch-target);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1rem;
-  font-weight: var(--fw-medium);
-  border-left: 1px solid var(--grey-200);
-  border-right: 1px solid var(--grey-200);
-}
-
-.subtotal {
-  font-size: 0.9375rem;
-  font-weight: var(--fw-bold);
-  color: var(--ink-900);
-  letter-spacing: 0;
 }

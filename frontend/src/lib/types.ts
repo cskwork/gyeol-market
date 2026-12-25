@@ -307,4 +307,52 @@ export interface ProductDetail {
   categories: CategoryPath[]
   rating: number
   reviewCount: number
+  // Added later; older backends omit it.
+  notes?: ProductNotes
+}
+
+/** Buying information written per product; cautions for all cosmetics are added by the page. */
+export interface ProductNotes {
+  specs: { label: string; body: string }[]
+  usage: string[]
+  cautions: string[]
+}
+
+// --- Reviews (/api/products/{id}/reviews, /api/me/reviews) ----------------------
+
+export interface ProductReview {
+  id: number
+  productId: number
+  rating: number
+  title: string | null
+  body: string
+  imageUrls: string[] | null
+  createdAt: string
+  // First character and a mask; null on imported reviews and older backends.
+  authorName?: string | null
+}
+
+export interface MyReview {
+  id: number
+  productId: number
+  /** Null when the product is no longer sold. */
+  productName: string | null
+  thumbnailUrl: string | null
+  rating: number
+  title: string | null
+  body: string
+  createdAt: string
+}
+
+export interface WritableProduct {
+  productId: number
+  productName: string
+  thumbnailUrl: string | null
+  purchasedAt: string
+}
+
+export interface ReviewInput {
+  rating: number
+  title: string
+  body: string
 }
